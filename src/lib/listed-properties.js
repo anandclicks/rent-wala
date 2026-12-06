@@ -5,6 +5,15 @@ import { registerListedProperties } from "@/data/properties";
 
 const PLACEHOLDER_IMAGE = "/logo-brand.png";
 
+/** The deposit the owner entered; the listing form stores it as a "Security deposit ₹36,000" highlight. */
+function depositFromHighlights(highlights = []) {
+  for (const h of highlights) {
+    const m = /^Security deposit ₹([\d,]+)/.exec(h);
+    if (m) return Number(m[1].replace(/,/g, ""));
+  }
+  return undefined;
+}
+
 /** A DB property in the same shape as a scraped listing (see lib/scraped-transform). */
 export function toSiteProperty(p) {
   const images = p.images?.length ? p.images : [PLACEHOLDER_IMAGE];
@@ -41,6 +50,10 @@ export function toSiteProperty(p) {
     featureTags: p.featureTags?.length ? p.featureTags : (p.amenities || []).slice(0, 4),
     nearbyLocations: Array.isArray(p.nearbyLocations) ? p.nearbyLocations : [],
     propertyType: p.propertyType || undefined,
+    deposit: depositFromHighlights(p.highlights),
+    ownerId: p.ownerId || undefined,
+    ownerName: p.ownerName || p.owner?.name || undefined,
+    ownerVerified: Boolean(p.owner?.ownerVerified),
   };
 }
 
@@ -51,6 +64,7 @@ export const getPublishedListings = cache(async () => {
       // Blocked owners' listings stay off the site.
       where: { status: "PUBLISHED", ownerId: { not: null }, owner: { is: { blocked: false } } },
       orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
+      include: { owner: { select: { name: true, ownerVerified: true } } },
     });
     return rows.map(toSiteProperty);
   } catch (err) {

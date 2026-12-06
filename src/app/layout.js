@@ -4,6 +4,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import WhatsAppFloat from "@/components/WhatsAppFloat";
 import StartupLocationPrompt from "@/components/StartupLocationPrompt";
+import ConfirmHost from "@/components/ConfirmDialog";
 import ListedPropertiesBridge from "@/components/ListedPropertiesBridge";
 import { SITE_CONFIG } from "@/data/properties";
 import { syncListedProperties } from "@/lib/listed-properties";
@@ -53,6 +54,7 @@ export default async function RootLayout({ children }) {
           <Footer />
           <WhatsAppFloat number={SITE_CONFIG.whatsappNumber || ""} />
           <StartupLocationPrompt />
+          <ConfirmHost />
         </ListedPropertiesBridge>
       </body>
     </html>

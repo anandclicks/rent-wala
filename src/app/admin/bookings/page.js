@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { can } from "@/lib/roles";
 import { api, formatDate, rupees } from "@/lib/client-api";
+import { confirmAction } from "@/components/ConfirmDialog";
 
 const STATUSES = [
   ["PENDING", "Pending"],
@@ -35,13 +36,43 @@ export default function AdminBookingsPage() {
     }
   };
 
-  const recordPayment = (b) => {
+  const recordPayment = async (b) => {
     const due = Math.max(0, b.commissionAmount - b.commissionReceived);
-    const amount = prompt(`Commission received for ${b.customerName} (₹)`, String(due || ""));
-    if (!amount) return;
-    const method = (prompt("How was it paid? CASH, UPI, BANK, CHEQUE or ONLINE", "UPI") || "UPI").toUpperCase();
-    const reference = prompt("Reference / UTR (optional)", "") || undefined;
-    patch(b, { payment: { amount, method, reference } });
+    const v = await confirmAction({
+      title: "Record commission received",
+      message: `For ${b.customerName}'s booking. Still due: ${rupees(due)}.`,
+      fields: [
+        { name: "amount", label: "Amount received (₹)", type: "number", min: 1, required: true, defaultValue: due ? String(due) : "" },
+        { name: "method", label: "Paid by", type: "select", options: ["UPI", "CASH", "BANK", "CHEQUE", "ONLINE"], defaultValue: "UPI", required: true },
+        { name: "reference", label: "Reference / UTR" },
+      ],
+      confirmLabel: "Record payment",
+    });
+    if (!v?.amount) return;
+    patch(b, { payment: { amount: v.amount, method: v.method, reference: v.reference || undefined } });
+  };
+
+  const changeStatus = async (b, status) => {
+    if (status === "CANCELLED") {
+      const ok = await confirmAction({
+        title: "Cancel this booking?",
+        message: `${b.customerName}'s booking stops counting towards commission.`,
+        confirmLabel: "Cancel booking",
+        cancelLabel: "Keep it",
+        tone: "danger",
+      });
+      if (!ok) return;
+    }
+    if (status === "CONFIRMED") {
+      const ok = await confirmAction({
+        title: "Confirm this booking?",
+        message: `${b.customerName}'s lead is marked as closed.`,
+        details: [["Booking amount", rupees(b.amount)], ["Commission", rupees(b.commissionAmount)]],
+        confirmLabel: "Confirm booking",
+      });
+      if (!ok) return;
+    }
+    patch(b, { status });
   };
 
   const totals = (bookings || [])
@@ -106,7 +137,7 @@ export default function AdminBookingsPage() {
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    <select value={b.status} disabled={!editable} onChange={(e) => patch(b, { status: e.target.value })} className="input h-9 text-sm" aria-label="Booking status">
+                    <select value={b.status} disabled={!editable} onChange={(e) => changeStatus(b, e.target.value)} className="input h-9 text-sm" aria-label="Booking status">
                       {STATUSES.map(([key, label]) => (
                         <option key={key} value={key}>
                           {label}

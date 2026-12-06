@@ -39,19 +39,25 @@ export async function sendOtpSms(mobile, code) {
   return { ok: true };
 }
 
-export async function sendOtpEmail(email, name, code) {
+/**
+ * Email a one-time code through Brevo. The code only ever travels in this email: it is never
+ * returned to the browser. Locally, with no Brevo key set, it is printed to the server terminal
+ * (never the page) so sign-in can still be tested.
+ */
+export async function sendOtpEmail(email, name, code, minutes = 5) {
   const apiKey = process.env.BREVO_API_KEY;
   const senderEmail = process.env.BREVO_EMAIL_SENDER;
   const senderName = process.env.BREVO_EMAIL_SENDER_NAME || "Property Rent Wala";
 
   if (!apiKey || !senderEmail) {
     if (process.env.NODE_ENV === "development") {
-      console.log(`[DEV OTP EMAIL] ${email}: ${code}`);
+      console.log(`[DEV OTP EMAIL — Brevo not configured] ${email}: ${code}`);
       return { ok: true, dev: true };
     }
-    return { ok: false, skipped: true };
+    throw new Error("Brevo email is not configured (BREVO_API_KEY / BREVO_EMAIL_SENDER missing)");
   }
 
+  const hi = escapeHtml(name || "there");
   const res = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: {
@@ -62,14 +68,21 @@ export async function sendOtpEmail(email, name, code) {
     body: JSON.stringify({
       sender: { name: senderName, email: senderEmail },
       to: [{ email, name: name || email }],
-      subject: "Your Property Rent Wala verification code",
-      htmlContent: `<p>Hi ${name || "there"},</p><p>Your OTP is <strong>${code}</strong>. It expires in 10 minutes.</p>`,
+      subject: `${code} is your ${senderName} verification code`,
+      htmlContent: `<div style="font-family:sans-serif;font-size:15px;color:#222">
+<p>Hi ${hi},</p>
+<p>Your verification code is:</p>
+<p style="font-size:28px;font-weight:bold;letter-spacing:6px;margin:16px 0">${code}</p>
+<p>It expires in ${minutes} minutes. Don't share this code with anyone — our team will never ask for it.</p>
+<p style="color:#888;font-size:13px">If you didn't request this, you can ignore this email.</p>
+</div>`,
+      textContent: `Hi ${name || "there"}, your ${senderName} verification code is ${code}. It expires in ${minutes} minutes. Don't share it with anyone.`,
     }),
   });
 
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`Brevo email failed: ${err}`);
+    throw new Error(`Brevo email failed (${res.status}): ${err}`);
   }
   return { ok: true };
 }

@@ -15,7 +15,7 @@ import PropertyBookingSidebar, {
 import PropertyDetailsTabs from "@/components/property-detail/PropertyDetailsTabs";
 
 export default function PropertyDetailView({ data }) {
-  const { property, nearby, callNumber, whatsappNumber } = data;
+  const { property, nearby, ownerListings = [], callNumber, whatsappNumber } = data;
   const images = property.images?.length ? property.images : [property.image];
   const layout = property.layout;
   const roomOptions = Array.isArray(property.roomOptions) ? property.roomOptions : [];
@@ -52,6 +52,7 @@ export default function PropertyDetailView({ data }) {
               callHref={callHref}
               waHref={waHref}
               nearby={nearby}
+              ownerListings={ownerListings}
             />
           </div>
         </div>

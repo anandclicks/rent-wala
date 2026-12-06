@@ -47,7 +47,7 @@ export async function POST(request) {
 
   try {
     const result = await createAndSendOtp({ email, name: name || existing?.name, purpose });
-    return jsonOk({ ...SENT, expiresAt: result.expiresAt, ...(result.devOtp ? { devOtp: result.devOtp } : {}) });
+    return jsonOk({ ...SENT, expiresAt: result.expiresAt });
   } catch (err) {
     return jsonError(err.message || "Failed to send OTP", err.message?.startsWith("Please wait") ? 429 : 500);
   }

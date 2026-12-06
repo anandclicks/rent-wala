@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { ROLE_LABELS, STAFF_ROLES } from "@/lib/roles";
 import { api, formatDate } from "@/lib/client-api";
+import { confirmAction } from "@/components/ConfirmDialog";
 
 const ROLE_HELP = {
   ADMIN: "Everything, including approvals, settings, import and the team.",
@@ -51,8 +52,8 @@ export default function AdminStaffPage() {
       setForm({ name: "", email: "", mobile: "", role: form.role });
     }, `${form.name} added. They sign in on the site with ${form.email} (email OTP) and open /admin.`);
   };
-  const patch = (s, body, confirmText) => {
-    if (confirmText && !confirm(confirmText)) return;
+  const patch = async (s, body, ask) => {
+    if (ask && !(await confirmAction(ask))) return;
     run(() => api(`/api/admin/staff/${s.id}`, { method: "PATCH", body }));
   };
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -126,7 +127,18 @@ export default function AdminStaffPage() {
                     <select
                       value={s.role}
                       disabled={busy || s.id === user?.id}
-                      onChange={(e) => patch(s, { role: e.target.value })}
+                      onChange={(e) =>
+                        patch(
+                          s,
+                          { role: e.target.value },
+                          {
+                            title: "Change this person's role?",
+                            message: `${s.name} becomes ${ROLE_LABELS[e.target.value]} and gets that role's access straight away.`,
+                            details: [["From", ROLE_LABELS[s.role]], ["To", ROLE_LABELS[e.target.value]]],
+                            confirmLabel: "Change role",
+                          }
+                        )
+                      }
                       className="input h-9 text-sm"
                       aria-label={`Role of ${s.name}`}
                     >
@@ -146,7 +158,18 @@ export default function AdminStaffPage() {
                         type="button"
                         disabled={busy}
                         onClick={() =>
-                          patch(s, { blocked: !s.blocked }, s.blocked ? null : `Deactivate ${s.name}? They lose access and their leads become unassigned.`)
+                          patch(
+                            s,
+                            { blocked: !s.blocked },
+                            s.blocked
+                              ? { title: "Re-activate this account?", message: `${s.name} can sign in to the admin panel again.`, confirmLabel: "Re-activate" }
+                              : {
+                                  title: "Deactivate this account?",
+                                  message: `${s.name} loses access to the admin panel and their leads become unassigned.`,
+                                  confirmLabel: "Deactivate",
+                                  tone: "danger",
+                                }
+                          )
                         }
                         className={`text-sm font-semibold ${s.blocked ? "text-brand" : "text-danger"}`}
                       >

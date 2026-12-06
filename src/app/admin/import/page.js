@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Download, FileUp, Loader2 } from "lucide-react";
 import { api } from "@/lib/client-api";
+import { confirmAction } from "@/components/ConfirmDialog";
 import { csvToObjects, downloadCsv, toCsv } from "@/lib/csv";
 
 // Keep in step with IMPORT_COLUMNS in lib/import.js (the server re-checks every row).
@@ -72,7 +73,14 @@ export default function AdminImportPage() {
   const confirmImport = async () => {
     const valid = results.filter((r) => r.status === "valid");
     if (!valid.length) return;
-    if (!confirm(`Save ${valid.length} properties${publish ? " and put them live" : " for review"}?`)) return;
+    const ok = await confirmAction({
+      title: `Import ${valid.length} propert${valid.length === 1 ? "y" : "ies"}?`,
+      message: publish
+        ? "They go live on the site straight away. Rows with errors or duplicates are skipped."
+        : "They are saved as waiting for review. Rows with errors or duplicates are skipped.",
+      confirmLabel: publish ? "Import and publish" : "Import",
+    });
+    if (!ok) return;
     setBusy("commit");
     setError("");
     const next = [...results];

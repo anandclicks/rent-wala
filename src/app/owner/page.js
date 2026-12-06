@@ -20,6 +20,7 @@ import {
   Trash2,
 } from "lucide-react";
 import PaidPlanOffer from "@/components/PaidPlanOffer";
+import { confirmAction } from "@/components/ConfirmDialog";
 import { api, formatDate, rupees } from "@/lib/client-api";
 
 const STATUS = {
@@ -78,8 +79,8 @@ export default function OwnerDashboard() {
     router.replace("/owner/login");
   };
 
-  const act = async (listing, body, confirmText) => {
-    if (confirmText && !confirm(confirmText)) return;
+  const act = async (listing, body, ask) => {
+    if (ask && !(await confirmAction(ask))) return;
     setError("");
     try {
       await api(`/api/listings/${listing.id}`, { method: "PATCH", body });
@@ -90,7 +91,13 @@ export default function OwnerDashboard() {
   };
 
   const remove = async (listing) => {
-    if (!confirm(`Delete "${listing.title}" for good? This cannot be undone. (De-list it instead to hide it for now.)`)) return;
+    const ok = await confirmAction({
+      title: "Delete this listing?",
+      message: `"${listing.title}" and its leads are deleted for good. This cannot be undone. To hide it for a while, de-list it instead.`,
+      confirmLabel: "Delete for good",
+      tone: "danger",
+    });
+    if (!ok) return;
     setError("");
     try {
       await api(`/api/listings/${listing.id}`, { method: "DELETE" });
@@ -242,13 +249,37 @@ function ListingCard({ listing: l, onAction, onDelete, onReload }) {
               <button
                 type="button"
                 className="link"
-                onClick={() => onAction(l, { action: "delist" }, `Hide "${l.title}" from the site? You can list it again any time.`)}
+                onClick={() =>
+                  onAction(
+                    l,
+                    { action: "delist" },
+                    {
+                      title: "De-list this listing?",
+                      message: `"${l.title}" will be hidden from the site and stop getting new leads. You can list it again any time.`,
+                      confirmLabel: "De-list",
+                      tone: "danger",
+                    }
+                  )
+                }
               >
                 <EyeOff className="h-4 w-4" /> De-list
               </button>
             )}
             {l.status === "DELISTED" && (
-              <button type="button" className="link" onClick={() => onAction(l, { action: "relist" })}>
+              <button type="button" className="link" onClick={() =>
+                  onAction(
+                    l,
+                    { action: "relist" },
+                    {
+                      title: "List it again?",
+                      message: l.verified
+                        ? `"${l.title}" goes back live on the site straight away.`
+                        : `"${l.title}" goes to our team for approval, then back on the site.`,
+                      confirmLabel: "List again",
+                    }
+                  )
+                }
+              >
                 <RotateCcw className="h-4 w-4" /> List again
               </button>
             )}
@@ -259,13 +290,13 @@ function ListingCard({ listing: l, onAction, onDelete, onReload }) {
         </div>
       </div>
 
-      {(l.totalBeds || l.category === "PG") && <Occupancy listing={l} onAction={onAction} />}
+      {(l.totalBeds || l.category === "PG") && <Occupancy listing={l} onAction={onAction} onReload={onReload} />}
     </section>
   );
 }
 
 /** Rooms filled / vacant: a paid-plan feature. Free owners see a locked card. */
-function Occupancy({ listing: l, onAction }) {
+function Occupancy({ listing: l, onAction, onReload }) {
   const [vacant, setVacant] = useState(l.availableBeds ?? "");
   const [saving, setSaving] = useState(false);
 
@@ -278,7 +309,7 @@ function Occupancy({ listing: l, onAction }) {
             <span className="font-semibold text-ink">Beds filled / vacant</span> is part of the paid plan.
           </span>
         </p>
-        <PaidPlanOffer listing={l} compact />
+        <PaidPlanOffer listing={l} onChange={onReload} compact />
       </div>
     );
   }

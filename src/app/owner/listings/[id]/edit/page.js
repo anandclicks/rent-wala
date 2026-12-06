@@ -5,6 +5,7 @@ import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import PhotoUploader from "@/components/PhotoUploader";
+import { confirmAction } from "@/components/ConfirmDialog";
 import { AMENITIES, PG_AMENITIES, PG_PHOTO_SECTIONS } from "@/components/ListPropertyForm";
 import { SHARING_LABELS } from "@/data/categories";
 import { api, useSiteSettings } from "@/lib/client-api";
@@ -63,6 +64,18 @@ export default function EditListingPage({ params }) {
 
   const save = async (e) => {
     e.preventDefault();
+    if (
+      goesForApproval &&
+      !(await confirmAction({
+        title: "Send changes for approval?",
+        message:
+          listing.status === "PUBLISHED"
+            ? "Your listing comes off the site until our team checks the changes (usually within 24 hours)."
+            : "Our team checks the listing again before it goes live (usually within 24 hours).",
+        confirmLabel: "Save and send",
+      }))
+    )
+      return;
     setSaving(true);
     setError("");
     try {

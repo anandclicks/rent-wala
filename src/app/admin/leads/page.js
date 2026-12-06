@@ -6,6 +6,7 @@ import { Mail, Phone } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { can } from "@/lib/roles";
 import { api, formatDate, rupees, useSiteSettings } from "@/lib/client-api";
+import { confirmAction } from "@/components/ConfirmDialog";
 
 const FILTERS = [
   { key: "PAID_REQUESTED", label: "Wants paid plan" },
@@ -162,7 +163,16 @@ export default function AdminPaidPlansPage() {
                         <button
                           type="button"
                           className="text-xs font-semibold text-danger"
-                          onClick={() => confirm("Cancel this plan period? The listing goes back to Free if nothing else covers it.") && onCancel(s)}
+                          onClick={async () =>
+                            (await confirmAction({
+                              title: "Cancel this plan period?",
+                              message: "The listing goes back to Free if no other paid period covers it. Recorded payments stay in the history.",
+                              details: [["Property", s.property.title], ["Period", `${formatDate(s.startsAt)} – ${formatDate(s.endsAt)}`]],
+                              confirmLabel: "Cancel plan",
+                              cancelLabel: "Keep it",
+                              tone: "danger",
+                            })) && onCancel(s)
+                          }
                         >
                           Cancel
                         </button>
@@ -191,8 +201,20 @@ function PlanRow({ listing: l, fee, canActivate, canEdit, onPut, onRun }) {
   const [reference, setReference] = useState("");
   const active = isActive(l);
 
-  const activate = (e) => {
+  const activate = async (e) => {
     e.preventDefault();
+    const ok = await confirmAction({
+      title: active ? "Extend the paid plan?" : "Activate the paid plan?",
+      message: "Only do this after the payment has reached us. The owner can see filled / vacant beds straight away.",
+      details: [
+        ["Property", l.title],
+        ["Months", String(months)],
+        ["Amount received", rupees(amount)],
+        ["Paid by", `${method}${reference ? ` · ${reference}` : ""}`],
+      ],
+      confirmLabel: active ? "Extend plan" : "Activate plan",
+    });
+    if (!ok) return;
     onRun(() =>
       api("/api/admin/subscriptions", { method: "POST", body: { propertyId: l.id, months, amount, method, reference } })
     ).then(() => setOpen(false));
@@ -247,7 +269,13 @@ function PlanRow({ listing: l, fee, canActivate, canEdit, onPut, onRun }) {
               </button>
             )}
             {canEdit && l.plan === "PAID_REQUESTED" && (
-              <button type="button" className="text-muted" onClick={() => onPut(l, { plan: "FREE" })}>
+              <button type="button" className="text-muted" onClick={async () =>
+                  (await confirmAction({
+                    title: "Mark as not interested?",
+                    message: `"${l.title}" leaves the paid-plan call list and stays on the Free plan.`,
+                    confirmLabel: "Not interested",
+                  })) && onPut(l, { plan: "FREE" })
+                }>
                 Not interested
               </button>
             )}

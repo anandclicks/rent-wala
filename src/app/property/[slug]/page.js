@@ -3,6 +3,7 @@ import PropertyDetailView from "@/components/PropertyDetailView";
 import {
   getPropertyBySlug,
   getNearbyProperties,
+  getOwnerProperties,
   getRawPropertyBySlug,
   SITE_CONFIG,
 } from "@/data/properties";
@@ -27,10 +28,12 @@ export default async function PropertyPage({ params }) {
 
   const property = getPropertyBySlug(slug);
   const nearby = getNearbyProperties(raw);
+  const ownerListings = getOwnerProperties(raw);
 
   const data = {
     property,
     nearby,
+    ownerListings,
     callNumber: SITE_CONFIG.callNumber,
     whatsappNumber: SITE_CONFIG.whatsappNumber,
   };

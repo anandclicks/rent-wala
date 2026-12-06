@@ -19,11 +19,12 @@ function SpecBox({ icon: Icon, label, value }) {
 
 export default function PropertyTitleSection({ property, layout }) {
   const mapUrl = getMapsUrl(property);
-  const subtitle = property.highlights?.[0] || "Modern living with great connectivity";
+  // The deposit has its own line under the price, so it is not used as the subtitle.
+  const subtitle =
+    (property.highlights || []).find((h) => !h.startsWith("Security deposit")) || "Modern living with great connectivity";
+  // Only the deposit the owner entered; never an estimate.
   const deposit =
-    layout.isRent && property.rawPrice
-      ? `₹ ${Math.round(property.rawPrice * 7).toLocaleString("en-IN")} Security Deposit`
-      : null;
+    layout.isRent && property.deposit ? `₹ ${Number(property.deposit).toLocaleString("en-IN")} Security Deposit` : null;
 
   const specs = [];
   if (property.beds != null && property.beds > 0) {

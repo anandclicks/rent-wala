@@ -6,6 +6,7 @@ import { Clock, Eye, Loader2, LockKeyhole, LogOut, Trash2 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import ListPropertyForm from "@/components/ListPropertyForm";
 import PaidPlanOffer from "@/components/PaidPlanOffer";
+import { confirmAction } from "@/components/ConfirmDialog";
 
 const STATUS_LABEL = { REJECTED: "Rejected", DELISTED: "De-listed" };
 
@@ -26,7 +27,13 @@ export default function PostPropertyPanel() {
   }, [user, loadListings]);
 
   const remove = async (listing) => {
-    if (!confirm(`Remove "${listing.title}"? This cannot be undone.`)) return;
+    const ok = await confirmAction({
+      title: "Delete this listing?",
+      message: `"${listing.title}" and its leads are deleted for good. This cannot be undone.`,
+      confirmLabel: "Delete for good",
+      tone: "danger",
+    });
+    if (!ok) return;
     await fetch(`/api/listings/${listing.id}`, { method: "DELETE" });
     loadListings();
   };

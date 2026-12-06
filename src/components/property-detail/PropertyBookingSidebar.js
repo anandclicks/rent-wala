@@ -2,14 +2,27 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, CalendarCheck, ChevronRight, Phone, ShieldCheck, Star } from "lucide-react";
+import { ArrowLeft, CalendarCheck, ChevronRight, Phone, ShieldCheck } from "lucide-react";
 import InquiryForm from "@/components/InquiryForm";
-import { CheckIcon } from "./icons";
 
 /** Hash the mobile contact bar links to; opening it reveals the inquiry form. */
 export const ENQUIRE_HASH = "#enquire";
 
-export default function PropertyBookingSidebar({ property, layout, callHref, waHref, nearby = [] }) {
+/** "RS" for "Ravi Sharma"; "PR" for the site's own listings. */
+function initials(name) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("");
+}
+
+export default function PropertyBookingSidebar({ property, layout, callHref, waHref, nearby = [], ownerListings = [] }) {
+  // Owner-posted listings carry the owner's name; the site's own listings are posted by the team.
+  const postedBy = property.ownerName || "Property Rent Wala";
+  const others = ownerListings.length ? ownerListings : nearby;
+  const othersTitle = ownerListings.length ? `More from ${postedBy.split(" ")[0]}` : `More properties in ${property.city}`;
   const [showForm, setShowForm] = useState(false);
   const roomOptions = Array.isArray(property.roomOptions) ? property.roomOptions : [];
   const [selectedRoom, setSelectedRoom] = useState(roomOptions[0]?.name || "");
@@ -38,30 +51,23 @@ export default function PropertyBookingSidebar({ property, layout, callHref, waH
         <div className="border-b border-line p-5">
           <p className="text-[11px] font-bold uppercase tracking-wider text-muted">Posted by</p>
           <div className="mt-3 flex items-center gap-3">
-            <span className="relative">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=100&q=80"
-                alt=""
-                className="h-12 w-12 rounded-full object-cover ring-2 ring-white shadow-card"
-              />
-              <span className="absolute -bottom-0.5 -right-0.5 grid h-5 w-5 place-items-center rounded-full bg-brand text-white ring-2 ring-white">
-                <CheckIcon className="h-3 w-3" />
-              </span>
+            <span
+              aria-hidden
+              className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand-light text-sm font-bold text-brand ring-2 ring-white shadow-card"
+            >
+              {initials(postedBy)}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold text-ink">Rahul Mehta</p>
-              <p className="text-xs text-muted">Owner · Property Rent Wala</p>
+              <p className="truncate text-sm font-bold text-ink">{postedBy}</p>
+              <p className="text-xs text-muted">{property.ownerName ? "Owner" : "Listed by our team"}</p>
             </div>
-            <span className="flex items-center gap-1 rounded-md bg-surface px-2 py-1 text-xs font-semibold text-ink">
-              <Star className="h-3.5 w-3.5 fill-current text-accent-dark" />
-              4.8
-            </span>
           </div>
-          <span className="badge badge-success mt-3 normal-case tracking-normal">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Verified Owner
-          </span>
+          {property.ownerVerified && (
+            <span className="badge badge-success mt-3 normal-case tracking-normal">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Verified Owner
+            </span>
+          )}
         </div>
 
         <div className="p-5">
@@ -136,11 +142,11 @@ export default function PropertyBookingSidebar({ property, layout, callHref, waH
         </div>
       </div>
 
-      {nearby.length > 0 && (
+      {others.length > 0 && (
         <div className="card p-5">
-          <h3 className="text-sm font-bold text-ink">Similar Properties by Owner</h3>
+          <h3 className="text-sm font-bold text-ink">{othersTitle}</h3>
           <ul className="mt-3 space-y-1">
-            {nearby.slice(0, 3).map((p) => (
+            {others.slice(0, 3).map((p) => (
               <li key={p.id}>
                 <Link
                   href={`/property/${p.slug}`}

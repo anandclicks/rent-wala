@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { BadgeIndianRupee, Check, Loader2, PhoneCall } from "lucide-react";
-import { useSiteSettings } from "@/lib/client-api";
+import { rupees, useSiteSettings } from "@/lib/client-api";
+import { confirmAction } from "@/components/ConfirmDialog";
 
 // Defaults until Settings load (both are editable in Admin → Settings).
 export const PAID_PLAN_FEE = 1100;
@@ -29,6 +30,17 @@ export default function PaidPlanOffer({ listing, onChange, compact = false }) {
   const [error, setError] = useState("");
 
   const request = async () => {
+    const ok = await confirmAction({
+      title: "Ask for the paid plan?",
+      message: "Our sales team will call you to explain the plan and take payment. Nothing is charged now.",
+      details: [
+        ["Monthly fee", `${rupees(fee)} per property`],
+        ["Commission", `${commission}% on each deal we close`],
+        ["Property", listing.title],
+      ],
+      confirmLabel: "Yes, call me",
+    });
+    if (!ok) return;
     setBusy(true);
     setError("");
     try {

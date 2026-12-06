@@ -7,7 +7,7 @@ const RESEND_COOLDOWN_MS = 30 * 1000;
 export const MAX_OTP_ATTEMPTS = 5;
 
 export function generateOtp() {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  return String(crypto.randomInt(100000, 1000000));
 }
 
 export function hashOtp(code) {
@@ -43,20 +43,15 @@ export async function createAndSendOtp({ email, name, purpose }) {
   });
 
   try {
-    await sendOtpEmail(normalizedEmail, name, code);
+    await sendOtpEmail(normalizedEmail, name, code, OTP_TTL_MS / 60000);
   } catch (err) {
     console.error("OTP email failed:", err.message);
-    // Locally the code is shown on screen (devOtp), so a mail outage shouldn't block testing.
-    if (process.env.NODE_ENV !== "development") {
-      await prisma.otpCode.deleteMany({ where: { email: normalizedEmail, purpose } });
-      throw new Error("We couldn't send the OTP email right now. Please try again in a few minutes.");
-    }
+    await prisma.otpCode.deleteMany({ where: { email: normalizedEmail, purpose } });
+    throw new Error("We couldn't send the OTP email right now. Please try again in a few minutes.");
   }
 
-  return {
-    expiresAt,
-    devOtp: process.env.NODE_ENV === "development" ? code : undefined,
-  };
+  // The code is never returned: it reaches the user only by email.
+  return { expiresAt };
 }
 
 export async function verifyOtp({ email, code, purpose }) {

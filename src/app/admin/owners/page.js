@@ -6,6 +6,7 @@ import { BadgeCheck, Ban, Mail, Phone, Search } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { can } from "@/lib/roles";
 import { api, formatDate } from "@/lib/client-api";
+import { confirmAction } from "@/components/ConfirmDialog";
 
 const STATUS_LABEL = { PUBLISHED: "Live", PENDING: "Waiting", DRAFT: "Waiting", REJECTED: "Rejected", DELISTED: "De-listed" };
 
@@ -25,8 +26,8 @@ export default function AdminOwnersPage() {
   }, [search]);
   useEffect(load, [load]);
 
-  const patch = async (o, body, confirmText) => {
-    if (confirmText && !confirm(confirmText)) return;
+  const patch = async (o, body, ask) => {
+    if (ask && !(await confirmAction(ask))) return;
     setError("");
     try {
       await api(`/api/admin/owners/${o.id}`, { method: "PATCH", body });
@@ -91,13 +92,45 @@ export default function AdminOwnersPage() {
                 </div>
                 {editable && (
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => patch(o, { ownerVerified: !o.ownerVerified })} className="btn btn-outline btn-sm">
+                    <button type="button" onClick={() =>
+                        patch(
+                          o,
+                          { ownerVerified: !o.ownerVerified },
+                          o.ownerVerified
+                            ? {
+                                title: "Remove the verified badge?",
+                                message: `${o.name || "This owner"} will no longer show as a verified owner.`,
+                                confirmLabel: "Remove badge",
+                                tone: "danger",
+                              }
+                            : {
+                                title: "Mark this owner as verified?",
+                                message: `Do this only after checking ${o.name || "the owner"}'s documents. Customers see a verified badge.`,
+                                confirmLabel: "Verify owner",
+                              }
+                        )
+                      } className="btn btn-outline btn-sm">
                       <BadgeCheck className="h-4 w-4" /> {o.ownerVerified ? "Remove verified" : "Verify"}
                     </button>
                     <button
                       type="button"
                       onClick={() =>
-                        patch(o, { blocked: !o.blocked }, o.blocked ? null : `Block ${o.name || "this owner"}? They cannot sign in and their listings leave the site.`)
+                        patch(
+                          o,
+                          { blocked: !o.blocked },
+                          o.blocked
+                            ? {
+                                title: "Unblock this owner?",
+                                message: `${o.name || "The owner"} can sign in again and their live listings come back on the site.`,
+                                confirmLabel: "Unblock",
+                              }
+                            : {
+                                title: "Block this owner?",
+                                message: `${o.name || "The owner"} is signed out, cannot sign in, and all their listings leave the site.`,
+                                confirmLabel: "Block owner",
+                                tone: "danger",
+                              }
+                        )
                       }
                       className={`btn btn-sm ${o.blocked ? "btn-outline" : "btn-outline text-danger"}`}
                     >

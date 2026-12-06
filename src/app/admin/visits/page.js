@@ -6,6 +6,7 @@ import { MapPin, Phone } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { can } from "@/lib/roles";
 import { api, formatDate } from "@/lib/client-api";
+import { confirmAction } from "@/components/ConfirmDialog";
 
 const SCOPES = [
   ["upcoming", "Upcoming"],
@@ -89,7 +90,21 @@ export default function AdminVisitsPage() {
                 <p className="mt-1 text-xs text-muted">Visit by: {v.assignedTo?.name || "—"}</p>
               </div>
               <div className="space-y-2">
-                <select value={v.status} disabled={!editable} onChange={(e) => patch(v, { status: e.target.value })} className="input h-9 text-sm" aria-label="Visit status">
+                <select value={v.status} disabled={!editable} onChange={async (e) => {
+                    const status = e.target.value;
+                    if (
+                      status === "CANCELLED" &&
+                      !(await confirmAction({
+                        title: "Cancel this visit?",
+                        message: `The visit to ${v.property.title} is marked as cancelled.`,
+                        confirmLabel: "Cancel visit",
+                        cancelLabel: "Keep it",
+                        tone: "danger",
+                      }))
+                    )
+                      return;
+                    patch(v, { status });
+                  }} className="input h-9 text-sm" aria-label="Visit status">
                   {STATUSES.map(([key, label]) => (
                     <option key={key} value={key}>
                       {label}

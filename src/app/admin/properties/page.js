@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Check, Loader2, Search, X } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { api, formatDate, rupees } from "@/lib/client-api";
+import { confirmAction } from "@/components/ConfirmDialog";
 
 const FILTERS = [
   { key: "review", label: "Needs review" },
@@ -77,16 +78,41 @@ function ListingsInner() {
     }
   };
 
-  const approve = (p) => run(p.id, () => api(`/api/admin/properties/${p.id}/review`, { method: "POST", body: { action: "approve" } }));
-  const reject = (p) => {
-    const reason = prompt(`Why is "${p.title}" rejected? The owner sees this.`, p.rejectionReason || "");
-    if (!reason) return;
-    run(p.id, () => api(`/api/admin/properties/${p.id}/review`, { method: "POST", body: { action: "reject", reason } }));
+  const approve = async (p) => {
+    const ok = await confirmAction({
+      title: "Approve and put live?",
+      message: `"${p.title}" goes live on the site now${p.ownerEmail ? " and the owner gets an email" : ""}.`,
+      confirmLabel: "Approve",
+    });
+    if (ok) run(p.id, () => api(`/api/admin/properties/${p.id}/review`, { method: "POST", body: { action: "approve" } }));
   };
-  const setStatus = (p, next) => run(p.id, () => api(`/api/admin/properties/${p.id}`, { method: "PUT", body: { status: next } }));
-  const remove = (p) => {
-    if (!confirm(`Delete "${p.title}" for good? Its leads, visits and bookings are deleted too.`)) return;
-    run(p.id, () => api(`/api/admin/properties/${p.id}`, { method: "DELETE" }));
+  const reject = async (p) => {
+    const v = await confirmAction({
+      title: "Reject this listing?",
+      message: `"${p.title}" stays off the site. The owner sees your reason and can edit and send it again.`,
+      fields: [{ name: "reason", label: "Reason for the owner", type: "textarea", required: true, defaultValue: p.rejectionReason || "", placeholder: "e.g. Photos are blurry, please add clear room photos" }],
+      confirmLabel: "Reject",
+      tone: "danger",
+    });
+    if (v?.reason) run(p.id, () => api(`/api/admin/properties/${p.id}/review`, { method: "POST", body: { action: "reject", reason: v.reason } }));
+  };
+  const unpublish = async (p) => {
+    const ok = await confirmAction({
+      title: "Take this listing off the site?",
+      message: `"${p.title}" is hidden from customers until it is published again.`,
+      confirmLabel: "Unpublish",
+      tone: "danger",
+    });
+    if (ok) run(p.id, () => api(`/api/admin/properties/${p.id}`, { method: "PUT", body: { status: "DELISTED" } }));
+  };
+  const remove = async (p) => {
+    const ok = await confirmAction({
+      title: "Delete this listing for good?",
+      message: `"${p.title}" and its leads, visits and bookings are deleted. This cannot be undone.`,
+      confirmLabel: "Delete for good",
+      tone: "danger",
+    });
+    if (ok) run(p.id, () => api(`/api/admin/properties/${p.id}`, { method: "DELETE" }));
   };
 
   return (
@@ -177,7 +203,7 @@ function ListingsInner() {
                       </Link>
                     )}
                     {isAdmin && p.status === "PUBLISHED" && (
-                      <button type="button" disabled={!!busy} onClick={() => setStatus(p, "DELISTED")} className="text-brand">
+                      <button type="button" disabled={!!busy} onClick={() => unpublish(p)} className="text-brand">
                         Unpublish
                       </button>
                     )}

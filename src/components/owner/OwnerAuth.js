@@ -18,7 +18,6 @@ export default function OwnerAuth({ onDone }) {
   const [step, setStep] = useState("details"); // details | otp | password
   const [f, setF] = useState({ name: "", mobile: "", email: "", otp: "", password: "", confirm: "" });
   const [token, setToken] = useState("");
-  const [devOtp, setDevOtp] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [info, setInfo] = useState("");
@@ -47,7 +46,6 @@ export default function OwnerAuth({ onDone }) {
 
   const sendOtp = run(async () => {
     const d = await post("/api/owner/auth/send-otp", { email: f.email, purpose, name: f.name || undefined, mobile: f.mobile || undefined });
-    setDevOtp(d.devOtp || "");
     setStep("otp");
     setCooldown(30);
     setInfo("OTP sent to your email. It is valid for 5 minutes.");
@@ -93,7 +91,6 @@ export default function OwnerAuth({ onDone }) {
       {mode !== "login" && step === "otp" && (
         <div className="space-y-2">
           <input className={field} placeholder="6-digit OTP" inputMode="numeric" maxLength={6} value={f.otp} onChange={set("otp")} autoFocus required />
-          {devOtp && <p className="text-xs text-muted">Dev OTP: {devOtp}</p>}
           <button type="button" disabled={cooldown > 0 || busy} onClick={sendOtp} className="text-xs font-semibold text-brand disabled:text-muted">
             {cooldown > 0 ? `Resend OTP in ${cooldown}s` : "Resend OTP"}
           </button>

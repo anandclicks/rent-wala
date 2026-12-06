@@ -102,6 +102,9 @@ export function formatPropertyForCard(p) {
     floor: p.floor,
     totalFloors: p.totalFloors,
     propertyAge: p.propertyAge,
+    deposit: p.deposit,
+    ownerName: p.ownerName,
+    ownerVerified: p.ownerVerified,
     layout: getPropertyLayout(p.category, p.listingType),
   };
 }

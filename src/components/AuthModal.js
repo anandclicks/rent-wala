@@ -15,7 +15,6 @@ export default function AuthModal({ open, mode, onClose, onLogin, onSwitchMode }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [resendIn, setResendIn] = useState(0);
-  const [devOtp, setDevOtp] = useState("");
   const firstOtpRef = useRef(null);
 
   const isSignUp = mode === "signup";
@@ -87,7 +86,6 @@ export default function AuthModal({ open, mode, onClose, onLogin, onSwitchMode }
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to send OTP");
-      setDevOtp(data.devOtp || "");
       setStep("otp");
       setResendIn(RESEND_SECONDS);
       setOtp(Array(OTP_LENGTH).fill(""));
@@ -146,7 +144,6 @@ export default function AuthModal({ open, mode, onClose, onLogin, onSwitchMode }
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to resend OTP");
-      if (data.devOtp) setDevOtp(data.devOtp);
       setResendIn(RESEND_SECONDS);
       setOtp(Array(OTP_LENGTH).fill(""));
       firstOtpRef.current?.focus();
@@ -267,12 +264,6 @@ export default function AuthModal({ open, mode, onClose, onLogin, onSwitchMode }
                   />
                 ))}
               </div>
-
-              {devOtp && (
-                <p className="rounded-lg bg-brand-soft px-3 py-2 text-center text-xs text-brand">
-                  Dev OTP: <span className="font-bold tracking-widest">{devOtp}</span>
-                </p>
-              )}
 
               {error && <p role="alert" className="animate-fade-in text-center text-sm font-medium text-danger">{error}</p>}
 

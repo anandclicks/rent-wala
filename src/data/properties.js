@@ -46,6 +46,14 @@ export function getRawPropertyBySlug(slug) {
   return PROPERTIES.find((p) => p.slug === slug) || null;
 }
 
+/** The owner's other live listings (owner-posted listings only; site listings have no owner). */
+export function getOwnerProperties(property, limit = 3) {
+  if (!property.ownerId) return [];
+  return PROPERTIES.filter((p) => p.ownerId === property.ownerId && p.slug !== property.slug)
+    .slice(0, limit)
+    .map(formatPropertyForCard);
+}
+
 export function getNearbyProperties(property, limit = 4) {
   return PROPERTIES.filter((p) => p.city === property.city && p.slug !== property.slug)
     .slice(0, limit)

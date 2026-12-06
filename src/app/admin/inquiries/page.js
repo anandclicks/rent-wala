@@ -7,6 +7,7 @@ import { CalendarPlus, Loader2, Mail, Phone, ReceiptIndianRupee, Search } from "
 import { useAuth } from "@/components/AuthProvider";
 import { can } from "@/lib/roles";
 import { api, formatDate, rupees } from "@/lib/client-api";
+import { confirmAction } from "@/components/ConfirmDialog";
 
 const LEAD_STATUSES = [
   ["NEW", "New"],
@@ -218,7 +219,20 @@ function LeadCard({ lead, role, staff, onChange }) {
           <select
             value={lead.status}
             disabled={!editable || busy}
-            onChange={(e) => patch({ status: e.target.value })}
+            onChange={async (e) => {
+              const status = e.target.value;
+              if (
+                ["LOST", "CLOSED"].includes(status) &&
+                !(await confirmAction({
+                  title: status === "LOST" ? "Mark this lead as lost?" : "Close this lead?",
+                  message: `${lead.name}'s lead moves out of the active pipeline.`,
+                  confirmLabel: status === "LOST" ? "Mark lost" : "Close lead",
+                  tone: status === "LOST" ? "danger" : "primary",
+                }))
+              )
+                return;
+              patch({ status });
+            }}
             className="input h-9 text-sm"
             aria-label="Lead status"
           >

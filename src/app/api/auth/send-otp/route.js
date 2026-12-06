@@ -41,12 +41,8 @@ export async function POST(request) {
       name: name || existing?.name,
       purpose,
     });
-    return jsonOk({
-      message: "OTP sent to your email",
-      expiresAt: result.expiresAt,
-      ...(result.devOtp ? { devOtp: result.devOtp } : {}),
-    });
+    return jsonOk({ message: "OTP sent to your email", expiresAt: result.expiresAt });
   } catch (err) {
-    return jsonError(err.message || "Failed to send OTP", 500);
+    return jsonError(err.message || "Failed to send OTP", err.message?.startsWith("Please wait") ? 429 : 500);
   }
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { api } from "@/lib/client-api";
+import { confirmAction } from "@/components/ConfirmDialog";
 
 const NUMBER_FIELDS = [
   ["premiumMonthlyPrice", "Paid plan price (₹ per property per month)", 1],
@@ -31,6 +32,12 @@ export default function AdminSettingsPage() {
 
   const save = async (e) => {
     e.preventDefault();
+    const ok = await confirmAction({
+      title: "Save site settings?",
+      message: "Prices, numbers and rules change across the whole site straight away.",
+      confirmLabel: "Save settings",
+    });
+    if (!ok) return;
     setSaving(true);
     setMessage({ text: "", ok: true });
     try {
