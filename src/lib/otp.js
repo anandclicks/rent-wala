@@ -2,7 +2,9 @@ import crypto from "crypto";
 import { prisma } from "@/lib/db";
 import { sendOtpEmail } from "@/lib/brevo";
 
-const OTP_TTL_MS = 10 * 60 * 1000;
+const OTP_TTL_MS = 5 * 60 * 1000;
+const RESEND_COOLDOWN_MS = 30 * 1000;
+export const MAX_OTP_ATTEMPTS = 5;
 
 export function generateOtp() {
   return String(Math.floor(100000 + Math.random() * 900000));
@@ -18,6 +20,15 @@ export function normalizeEmail(email) {
 
 export async function createAndSendOtp({ email, name, purpose }) {
   const normalizedEmail = normalizeEmail(email);
+  const last = await prisma.otpCode.findFirst({
+    where: { email: normalizedEmail, purpose },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+  if (last && Date.now() - last.createdAt.getTime() < RESEND_COOLDOWN_MS) {
+    const wait = Math.ceil((RESEND_COOLDOWN_MS - (Date.now() - last.createdAt.getTime())) / 1000);
+    throw new Error(`Please wait ${wait} seconds before asking for another OTP.`);
+  }
   const code = generateOtp();
   const expiresAt = new Date(Date.now() + OTP_TTL_MS);
 
@@ -31,7 +42,16 @@ export async function createAndSendOtp({ email, name, purpose }) {
     },
   });
 
-  await sendOtpEmail(normalizedEmail, name, code);
+  try {
+    await sendOtpEmail(normalizedEmail, name, code);
+  } catch (err) {
+    console.error("OTP email failed:", err.message);
+    // Locally the code is shown on screen (devOtp), so a mail outage shouldn't block testing.
+    if (process.env.NODE_ENV !== "development") {
+      await prisma.otpCode.deleteMany({ where: { email: normalizedEmail, purpose } });
+      throw new Error("We couldn't send the OTP email right now. Please try again in a few minutes.");
+    }
+  }
 
   return {
     expiresAt,
@@ -51,7 +71,12 @@ export async function verifyOtp({ email, code, purpose }) {
     await prisma.otpCode.delete({ where: { id: record.id } });
     return { ok: false, error: "OTP expired" };
   }
+  if (record.attempts >= MAX_OTP_ATTEMPTS) {
+    await prisma.otpCode.delete({ where: { id: record.id } });
+    return { ok: false, error: "Too many wrong attempts. Please request a new OTP." };
+  }
   if (record.codeHash !== hashOtp(code)) {
+    await prisma.otpCode.update({ where: { id: record.id }, data: { attempts: { increment: 1 } } });
     return { ok: false, error: "Invalid OTP" };
   }
 

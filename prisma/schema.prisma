@@ -9,7 +9,11 @@ datasource db {
 
 enum UserRole {
   USER
+  OWNER
   ADMIN
+  SALES_MANAGER
+  SALES_EXECUTIVE
+  SUPPORT
 }
 
 enum ListingType {
@@ -29,19 +33,83 @@ enum PropertyCategory {
   PENTHOUSE
 }
 
+/**
+ * FREE: listed only. PAID_REQUESTED: owner asked for the paid plan, sales to follow up. PAID: plan active.
+ */
+enum ListingPlan {
+  FREE
+  PAID_REQUESTED
+  PAID
+}
+
+/**
+ * Customer lead pipeline.
+ */
+enum LeadStatus {
+  NEW
+  CALLED
+  VISITED
+  BOOKED
+  CLOSED
+  LOST
+}
+
+enum VisitStatus {
+  SCHEDULED
+  DONE
+  CANCELLED
+  NO_SHOW
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum PaymentKind {
+  SUBSCRIPTION
+  COMMISSION
+  OTHER
+}
+
 enum PublishStatus {
   DRAFT
+  PENDING
   PUBLISHED
+  REJECTED
+  DELISTED
 }
 
 model User {
-  id        String   @id @default(cuid())
-  name      String?
-  email     String   @unique
-  mobile    String?  @unique
-  role      UserRole @default(USER)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id              String         @id @default(cuid())
+  name            String?
+  email           String         @unique
+  mobile          String?        @unique
+  role            UserRole       @default(USER)
+  // Owner password login (scrypt hash). Null until the owner finishes sign-up.
+  passwordHash    String?
+  emailVerifiedAt DateTime?
+  failedLogins    Int            @default(0)
+  lockedUntil     DateTime?
+  // Owner checked by the team (shown as a verified owner). Blocked users cannot sign in.
+  ownerVerified   Boolean        @default(false)
+  blocked         Boolean        @default(false)
+  // "import" for owners created by the bulk PG import (no email of their own yet).
+  source          String?
+  properties      Property[]
+  assignedLeads   Inquiry[]      @relation("AssignedLeads")
+  assignedVisits  Visit[]        @relation("AssignedVisits")
+  subscriptions   Subscription[]
+  activity        ActivityLog[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 }
 
 model OtpCode {
@@ -49,6 +117,7 @@ model OtpCode {
   email     String
   codeHash  String
   purpose   String
+  attempts  Int      @default(0)
   expiresAt DateTime
   createdAt DateTime @default(now())
 
@@ -56,61 +125,243 @@ model OtpCode {
 }
 
 model Property {
-  id             String           @id @default(cuid())
-  slug           String           @unique
-  title          String
-  description    String?
-  category       PropertyCategory
-  listingType    ListingType
-  city           String
-  locality       String
-  address        String?
-  price          Int
-  priceLabel     String?
-  beds           Int?
-  baths          Int?
-  areaSqft       Int?
-  floor          String?
-  totalFloors    String?
-  furnishing     String?
-  propertyAge    String?
-  facing         String?
-  suitableFor    String?
-  badges           String[]         @default([])
-  amenities        String[]         @default([])
-  featureTags      String[]         @default([])
-  highlights       String[]         @default([])
-  nearbyLocations  Json?
-  availability     String?
-  images           String[]         @default([])
-  roomOptions      Json?
-  featured       Boolean          @default(false)
-  verified       Boolean          @default(false)
-  status         PublishStatus    @default(PUBLISHED)
-  inquiries      Inquiry[]
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
+  id                 String           @id @default(cuid())
+  slug               String           @unique
+  title              String
+  description        String?
+  category           PropertyCategory
+  listingType        ListingType
+  city               String
+  locality           String
+  address            String?
+  price              Int
+  priceLabel         String?
+  beds               Int?
+  baths              Int?
+  areaSqft           Int?
+  floor              String?
+  totalFloors        String?
+  furnishing         String?
+  propertyAge        String?
+  facing             String?
+  suitableFor        String?
+  badges             String[]         @default([])
+  amenities          String[]         @default([])
+  featureTags        String[]         @default([])
+  highlights         String[]         @default([])
+  nearbyLocations    Json?
+  availability       String?
+  images             String[]         @default([])
+  roomOptions        Json?
+  featured           Boolean          @default(false)
+  verified           Boolean          @default(false)
+  status             PublishStatus    @default(PUBLISHED)
+  // The site's own listing type (flat, coliving, coworking, office, villa, house, land) — drives
+  // the category filters, same as the scraped listings' property_type.
+  propertyType       String?
+  sharing            String[]         @default([])
+  // Set when a signed-in owner (or an admin) posts the listing; only these DB listings show on the site.
+  ownerId            String?
+  owner              User?            @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  ownerName          String?
+  ownerMobile        String?
+  ownerEmail         String?
+  pincode            String?
+  // PG inventory: totals across all sharing types (details per type live in roomOptions).
+  totalRooms         Int?
+  totalBeds          Int?
+  // Beds still free (paid plan occupancy). Occupied = totalBeds - availableBeds.
+  availableBeds      Int?
+  occupancyUpdatedAt DateTime?
+  // "import" for bulk-imported PGs.
+  source             String?
+  // How many PGs the owner says they run in total, for the sales team.
+  ownerTotalPgs      Int?
+  // Photo URLs grouped as { building: [], rooms: [], common: [] }.
+  photoSections      Json?
+  plan               ListingPlan      @default(FREE)
+  planRequestedAt    DateTime?
+  salesNote          String?
+  planExpiresAt      DateTime?
+  // Shown to the owner when the team rejects a listing.
+  rejectionReason    String?
+  inquiries          Inquiry[]
+  visits             Visit[]
+  bookings           Booking[]
+  subscriptions      Subscription[]
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
 
   @@index([city, locality])
   @@index([category, listingType])
   @@index([status])
+  @@index([ownerId])
+}
+
+/**
+ * Photos uploaded with a listing, stored in the database so uploads work on any host.
+ */
+model UploadedImage {
+  id        String   @id @default(cuid())
+  ownerId   String
+  mimeType  String
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  @@index([ownerId])
 }
 
 model Inquiry {
-  id         String   @id @default(cuid())
-  propertyId String
-  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  name       String
-  mobile     String
-  email      String?
-  message    String?
-  createdAt  DateTime @default(now())
+  id           String     @id @default(cuid())
+  propertyId   String
+  property     Property   @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  name         String
+  mobile       String
+  email        String?
+  message      String?
+  status       LeadStatus @default(NEW)
+  notes        String?
+  assignedToId String?
+  assignedTo   User?      @relation("AssignedLeads", fields: [assignedToId], references: [id], onDelete: SetNull)
+  visits       Visit[]
+  bookings     Booking[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @default(now()) @updatedAt
 
   @@index([propertyId])
+  @@index([status])
+  @@index([assignedToId])
+}
+
+model Visit {
+  id           String      @id @default(cuid())
+  propertyId   String
+  property     Property    @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  inquiryId    String?
+  inquiry      Inquiry?    @relation(fields: [inquiryId], references: [id], onDelete: SetNull)
+  scheduledAt  DateTime
+  status       VisitStatus @default(SCHEDULED)
+  notes        String?
+  assignedToId String?
+  assignedTo   User?       @relation("AssignedVisits", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdById  String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([propertyId])
+  @@index([inquiryId])
+  @@index([assignedToId, scheduledAt])
+}
+
+model Booking {
+  id                String        @id @default(cuid())
+  propertyId        String
+  property          Property      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  inquiryId         String?
+  inquiry           Inquiry?      @relation(fields: [inquiryId], references: [id], onDelete: SetNull)
+  customerName      String
+  customerMobile    String?
+  // Booking value in rupees (e.g. monthly rent or sale price) and the commission on it.
+  amount            Int
+  commissionPercent Float
+  commissionAmount  Int
+  status            BookingStatus @default(PENDING)
+  notes             String?
+  createdById       String?
+  payments          Payment[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([propertyId])
+  @@index([status])
+}
+
+/**
+ * One paid-plan period on a property.
+ */
+model Subscription {
+  id          String             @id @default(cuid())
+  propertyId  String
+  property    Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  ownerId     String?
+  owner       User?              @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  startsAt    DateTime
+  endsAt      DateTime
+  amount      Int
+  status      SubscriptionStatus @default(ACTIVE)
+  createdById String?
+  payments    Payment[]
+  createdAt   DateTime           @default(now())
+
+  @@index([propertyId])
+  @@index([status, endsAt])
+}
+
+/**
+ * Money received (recorded by the team; online payment comes in phase 2).
+ */
+model Payment {
+  id             String        @id @default(cuid())
+  kind           PaymentKind
+  amount         Int
+  method         String        @default("CASH")
+  reference      String?
+  subscriptionId String?
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  bookingId      String?
+  booking        Booking?      @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  propertyId     String?
+  recordedById   String?
+  receivedAt     DateTime      @default(now())
+  createdAt      DateTime      @default(now())
+
+  @@index([kind, receivedAt])
+}
+
+/**
+ * Who changed what, for the admin activity log.
+ */
+model ActivityLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorName String?
+  action    String
+  entity    String
+  entityId  String?
+  details   Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+}
+
+/**
+ * Hits per key (e.g. "send-otp:<ip>") for simple rate limiting.
+ */
+model RateLimitHit {
+  id        String   @id @default(cuid())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
 }
 
 model SiteSetting {
-  id             String @id @default("default")
-  callNumber     String @default("+919876543210")
-  whatsappNumber String @default("+919876543210")
+  id                      String  @id @default("default")
+  callNumber              String  @default("+919876543210")
+  whatsappNumber          String  @default("+919876543210")
+  // Paid plan price per property per month, and booking commission.
+  premiumMonthlyPrice     Int     @default(1100)
+  commissionPercent       Float   @default(10)
+  commissionOnPaidPlan    Boolean @default(true)
+  // Customer call-connect fee (phase 1: off).
+  callConnectFee          Int     @default(5)
+  callConnectEnabled      Boolean @default(false)
+  // Editing a live listing sends it back for approval.
+  reApprovalOnEdit        Boolean @default(true)
+  // Free owners see lead names and numbers (false: only a count).
+  freeOwnerLeadDetails    Boolean @default(true)
+  // Who can update rooms filled / vacant on paid listings.
+  ownerCanUpdateOccupancy Boolean @default(true)
 }

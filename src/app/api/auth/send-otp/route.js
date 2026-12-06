@@ -2,11 +2,13 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { jsonError, jsonOk, parseBody } from "@/lib/api";
 import { createAndSendOtp, normalizeEmail } from "@/lib/otp";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 const schema = z.object({
   email: z.string().email(),
   purpose: z.enum(["login", "register"]),
   name: z.string().min(2).optional(),
+  mobile: z.string().regex(/^[6-9]\d{9}$/).optional(),
 });
 
 export async function POST(request) {
@@ -14,16 +16,23 @@ export async function POST(request) {
   const parsed = schema.safeParse(body);
   if (!parsed.success) return jsonError("Invalid email or purpose");
 
-  const { email, purpose, name } = parsed.data;
+  if (!(await rateLimit(`send-otp:${clientIp(request)}`, 10, 15 * 60 * 1000))) {
+    return jsonError("Too many OTP requests from this network. Please try again in 15 minutes.", 429);
+  }
+  const { email, purpose, name, mobile } = parsed.data;
   const normalizedEmail = normalizeEmail(email);
   const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
 
   if (purpose === "login" && !existing) {
     return jsonError("No account found. Please sign up first.", 404);
   }
+  if (existing?.blocked) return jsonError("This account is blocked. Please contact us.", 403);
   if (purpose === "register") {
     if (existing) return jsonError("Account already exists. Please sign in.", 409);
     if (!name) return jsonError("Name is required for sign up");
+    if (!mobile) return jsonError("Enter a valid 10-digit mobile number");
+    const mobileTaken = await prisma.user.findUnique({ where: { mobile }, select: { id: true } });
+    if (mobileTaken) return jsonError("This mobile number is already registered. Please sign in.", 409);
   }
 
   try {

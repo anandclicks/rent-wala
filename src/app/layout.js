@@ -4,7 +4,13 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import WhatsAppFloat from "@/components/WhatsAppFloat";
 import StartupLocationPrompt from "@/components/StartupLocationPrompt";
+import ListedPropertiesBridge from "@/components/ListedPropertiesBridge";
 import { SITE_CONFIG } from "@/data/properties";
+import { syncListedProperties } from "@/lib/listed-properties";
+
+// Owner listings come from the database; pages are rebuilt when one changes (refreshSiteListings)
+// and at most a minute later regardless.
+export const revalidate = 60;
 
 // Fonts are self-hosted (Latin subset, variable weight) so builds never depend on
 // fetching from Google Fonts — that fetch was failing on the deploy server.
@@ -32,7 +38,8 @@ export const metadata = {
     "Trusted by millions. Find verified properties to rent or buy with a hassle-free experience.",
 };
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  const listings = await syncListedProperties();
   return (
     <html
       lang="en"
@@ -40,11 +47,13 @@ export default function RootLayout({ children }) {
     >
       {/* Browser extensions (e.g. ColorZilla's cz-shortcut-listen) add attributes to <body>; ignore those mismatches. */}
       <body className="flex min-h-full flex-col bg-surface font-sans text-ink" suppressHydrationWarning>
-        <Navbar />
-        <main className="flex-1">{children}</main>
-        <Footer />
-        <WhatsAppFloat number={SITE_CONFIG.whatsappNumber || ""} />
-        <StartupLocationPrompt />
+        <ListedPropertiesBridge listings={listings}>
+          <Navbar />
+          <main className="flex-1">{children}</main>
+          <Footer />
+          <WhatsAppFloat number={SITE_CONFIG.whatsappNumber || ""} />
+          <StartupLocationPrompt />
+        </ListedPropertiesBridge>
       </body>
     </html>
   );

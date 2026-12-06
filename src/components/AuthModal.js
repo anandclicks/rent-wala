@@ -10,6 +10,7 @@ export default function AuthModal({ open, mode, onClose, onLogin, onSwitchMode }
   const [step, setStep] = useState("details");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
+  const [mobile, setMobile] = useState("");
   const [otp, setOtp] = useState(Array(OTP_LENGTH).fill(""));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -20,22 +21,28 @@ export default function AuthModal({ open, mode, onClose, onLogin, onSwitchMode }
   const isSignUp = mode === "signup";
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const nameValid = !isSignUp || name.trim().length >= 2;
-  const canSendOtp = emailValid && nameValid;
+  const mobileValid = !isSignUp || /^[6-9]\d{9}$/.test(mobile);
+  const canSendOtp = emailValid && nameValid && mobileValid;
   const otpValue = otp.join("");
   const canVerify = otpValue.length === OTP_LENGTH;
 
-  useEffect(() => {
+  // Reset the form when the modal closes or switches mode (adjusting state during render,
+  // as React recommends, instead of in an effect).
+  const [resetKey, setResetKey] = useState(`${open}:${mode}`);
+  if (resetKey !== `${open}:${mode}`) {
+    setResetKey(`${open}:${mode}`);
     if (!open) {
       setStep("details");
       setEmail("");
       setName("");
+      setMobile("");
       setOtp(Array(OTP_LENGTH).fill(""));
       setError("");
       setLoading(false);
       setResendIn(0);
       setDevOtp("");
     }
-  }, [open, mode]);
+  }
 
   useEffect(() => {
     if (step === "otp" && open) firstOtpRef.current?.focus();
@@ -65,7 +72,7 @@ export default function AuthModal({ open, mode, onClose, onLogin, onSwitchMode }
   const payload = () => ({
     email: email.trim().toLowerCase(),
     purpose: isSignUp ? "register" : "login",
-    ...(isSignUp ? { name: name.trim() } : {}),
+    ...(isSignUp ? { name: name.trim(), mobile } : {}),
   });
 
   const sendOtp = async () => {
@@ -179,7 +186,7 @@ export default function AuthModal({ open, mode, onClose, onLogin, onSwitchMode }
             {step === "otp"
               ? `Enter the 6-digit code sent to ${email.trim()}`
               : isSignUp
-                ? "Create your account with email verification"
+                ? "Create your account. The OTP is sent to your email."
                 : "Sign in with your email — we'll send an OTP"}
           </p>
         </div>
@@ -197,6 +204,25 @@ export default function AuthModal({ open, mode, onClose, onLogin, onSwitchMode }
                     className={inputClass}
                     autoComplete="name"
                   />
+                </Field>
+              )}
+
+              {isSignUp && (
+                <Field label="Mobile number">
+                  <div className="flex">
+                    <span className="grid h-12 place-items-center rounded-l-lg border border-r-0 border-line bg-surface px-3 text-sm font-semibold text-muted">
+                      +91
+                    </span>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      value={mobile}
+                      onChange={(e) => setMobile(e.target.value.replace(/\D/g, "").slice(-10))}
+                      placeholder="10-digit mobile number"
+                      className={`${inputClass} rounded-l-none`}
+                      autoComplete="tel-national"
+                    />
+                  </div>
                 </Field>
               )}
 

@@ -12,9 +12,26 @@ export const SITE_CONFIG = {
   whatsappNumber: "+919876543210",
 };
 
-const PROPERTIES = transformScrapedProperties(allProperties);
+const SCRAPED = transformScrapedProperties(allProperties);
 
-export const SCRAPED_LOCALITIES = buildLocalitiesFromProperties(PROPERTIES);
+// Owner-posted listings from the database go first; see registerListedProperties.
+let PROPERTIES = SCRAPED;
+
+export const SCRAPED_LOCALITIES = buildLocalitiesFromProperties(SCRAPED);
+
+/**
+ * Add the published owner listings (lib/listed-properties.js) to the site's data. Server pages
+ * call syncListedProperties(); in the browser the root layout hands them over through
+ * ListedPropertiesBridge before any page renders.
+ */
+export function registerListedProperties(listed = []) {
+  if (!listed.length) {
+    PROPERTIES = SCRAPED;
+    return;
+  }
+  const slugs = new Set(listed.map((p) => p.slug));
+  PROPERTIES = [...listed, ...SCRAPED.filter((p) => !slugs.has(p.slug))];
+}
 
 export function getAllProperties() {
   return PROPERTIES.map(formatPropertyForCard);

@@ -6,9 +6,11 @@ import {
   getRawPropertyBySlug,
   SITE_CONFIG,
 } from "@/data/properties";
+import { syncListedProperties } from "@/lib/listed-properties";
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
+  await syncListedProperties();
   const property = getPropertyBySlug(slug);
   if (!property) return { title: "Property Not Found" };
   return {
@@ -19,6 +21,7 @@ export async function generateMetadata({ params }) {
 
 export default async function PropertyPage({ params }) {
   const { slug } = await params;
+  await syncListedProperties();
   const raw = getRawPropertyBySlug(slug);
   if (!raw) notFound();
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BadgeIndianRupee, ChevronRight, Phone, ShieldCheck, Zap } from "lucide-react";
-import ListPropertyForm from "@/components/ListPropertyForm";
+import PostPropertyPanel from "@/components/PostPropertyPanel";
+import { AuthProvider } from "@/components/AuthProvider";
 
 export const metadata = {
   title: "List Your Property — Property Rent Wala",
@@ -27,7 +28,7 @@ const BENEFITS = [
 ];
 
 const STEPS = [
-  { title: "Fill the form", desc: "Share property type, location & pricing in minutes." },
+  { title: "Sign in & fill the form", desc: "Create a free account, then add location, pricing & photos." },
   { title: "Quick verification", desc: "Our team verifies details within 24 hours." },
   { title: "Go live & connect", desc: "Get direct calls from interested tenants or buyers." },
 ];
@@ -58,7 +59,9 @@ export default function ListYourPropertyPage() {
 
       <section className="container-page py-6 sm:py-10 lg:py-12">
         <div className="grid gap-6 lg:grid-cols-[1fr_380px] lg:gap-8 xl:grid-cols-[1fr_420px]">
-          <ListPropertyForm />
+          <AuthProvider>
+            <PostPropertyPanel />
+          </AuthProvider>
 
           <aside className="space-y-4 lg:sticky lg:top-[8.5rem] lg:self-start">
             <div className="card-section">

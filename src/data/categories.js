@@ -61,8 +61,12 @@ export const SHARING_LABELS = {
   double: "Double Sharing",
   triple: "Triple Sharing",
   four: "Four Sharing",
+  five: "Five Sharing",
 };
-const SHARING_BADGES = { single: "Single", double: "Double", triple: "Triple", four: "Four" };
+const SHARING_BADGES = { single: "Single", double: "Double", triple: "Triple", four: "Four", five: "Five" };
+
+/** Beds in one room of each sharing type. */
+export const BEDS_PER_ROOM = { single: 1, double: 2, triple: 3, four: 4, five: 5 };
 
 const rent = (noun) => ({ label: `${noun} for Rent`, badge: "For Rent", query: { listingType: "RENT" } });
 const sale = (noun) => ({ label: `${noun} for Sale`, badge: "For Sale", query: { listingType: "SELL" } });
@@ -116,22 +120,26 @@ export const CATEGORY_SUBTYPES = {
   office: [rent("Offices & Shops"), sale("Offices & Shops"), furnished("Offices")[0]],
 };
 
-/** Which group each category belongs to in the "List your property" form. */
-const FORM_GROUP_BY_KEY = {
-  rooms: "residential",
-  flats: "residential",
-  villas: "residential",
-  independent: "residential",
-  pg: "residential",
-  coworking: "commercial",
-  commercial: "commercial",
-  office: "commercial",
-  lands: "land",
+/**
+ * How an owner-posted listing is stored, per category: the DB category, the site's own listing
+ * type (`propertyType`, which the `space` filters read) and the deal types the form offers.
+ * Rooms are flats so they show under both Rooms and Flats, like the scraped flats do.
+ */
+const LISTING_FIELDS_BY_KEY = {
+  rooms: { category: "APARTMENT", propertyType: "flat", deals: ["rent"] },
+  flats: { category: "APARTMENT", propertyType: "flat", deals: ["rent", "sell"] },
+  villas: { category: "VILLA", propertyType: "villa", deals: ["rent", "sell"] },
+  independent: { category: "INDEPENDENT_HOUSE", propertyType: "house", deals: ["rent", "sell"] },
+  pg: { category: "PG", propertyType: "coliving", deals: ["rent"] },
+  coworking: { category: "COMMERCIAL", propertyType: "coworking", deals: ["rent"] },
+  commercial: { category: "COMMERCIAL", propertyType: "office", deals: ["rent"] },
+  office: { category: "COMMERCIAL", propertyType: "office", deals: ["rent", "sell"] },
+  lands: { category: "LAND", propertyType: "land", deals: ["sell", "rent"] },
 };
 
-/** Category labels offered as "Property type" for a form group (residential / commercial / land). */
-export function categoryLabelsForGroup(group) {
-  return PROPERTY_CATEGORIES.filter((c) => FORM_GROUP_BY_KEY[c.key] === group).map((c) => c.label);
+/** Listing fields for a category key, e.g. listingFieldsForKey("pg"). */
+export function listingFieldsForKey(key) {
+  return LISTING_FIELDS_BY_KEY[key] || null;
 }
 
 /** URL params a category selection owns; cleared before applying another category. */

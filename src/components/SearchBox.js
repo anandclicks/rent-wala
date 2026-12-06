@@ -54,12 +54,15 @@ export default function SearchBox({
   const isHero = variant === "hero";
   const isSearchPage = variant === "search";
 
-  useEffect(() => {
-    if (!isSearchPage) return;
+  // On the search page, follow the URL's city / type / location when they change.
+  const initialKey = `${initialCity}|${initialCategoryKey}|${initialLocation}`;
+  const [syncedKey, setSyncedKey] = useState(initialKey);
+  if (isSearchPage && syncedKey !== initialKey) {
+    setSyncedKey(initialKey);
     setCity(initialCity);
     setPropertyType(initialCategoryKey);
     setLocation(initialLocation);
-  }, [isSearchPage, initialCity, initialCategoryKey, initialLocation]);
+  }
 
   const pushSearch = useCallback(
     (overrides = {}) => {
@@ -181,7 +184,7 @@ export default function SearchBox({
   );
   const cityOptions = useMemo(
     () => [
-      { value: "", label: isSearchPage ? "Select city" : "Select city" },
+      { value: "", label: "Select city" },
       ...data.cities.map((c) => ({ value: c, label: c })),
     ],
     []

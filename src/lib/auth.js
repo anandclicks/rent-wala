@@ -1,5 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { prisma } from "@/lib/db";
+import { can, isStaff } from "@/lib/roles";
 
 const COOKIE_NAME = "prw_session";
 const MAX_AGE = 60 * 60 * 24 * 30;
@@ -66,12 +68,41 @@ export async function getSessionUser() {
   };
 }
 
-export async function requireAdmin() {
-  const user = await getSessionUser();
-  if (!user || user.role !== "ADMIN") {
-    return null;
-  }
+const USER_FIELDS = { id: true, name: true, email: true, mobile: true, role: true, blocked: true };
+
+/**
+ * The signed-in user as stored now (role changes and blocks apply at once, unlike the cookie).
+ * Null when signed out or blocked.
+ */
+export async function getCurrentUser() {
+  const session = await getSessionUser();
+  if (!session) return null;
+  const user = await prisma.user.findUnique({ where: { id: session.id }, select: USER_FIELDS });
+  if (!user || user.blocked) return null;
   return user;
+}
+
+/** A staff user (admin, sales, support) with this permission, else null. */
+export async function requireStaff(permission = "dashboard") {
+  const user = await getCurrentUser();
+  if (!user || !isStaff(user.role) || !can(user.role, permission)) return null;
+  return user;
+}
+
+/** A user with one of these roles, else null. */
+export async function requireRole(...roles) {
+  const user = await getCurrentUser();
+  if (!user || !roles.includes(user.role)) return null;
+  return user;
+}
+
+export async function requireAdmin() {
+  return requireRole("ADMIN");
+}
+
+/** A signed-in property owner (or admin), else null. */
+export async function requireOwner() {
+  return requireRole("OWNER", "ADMIN");
 }
 
 export { COOKIE_NAME };

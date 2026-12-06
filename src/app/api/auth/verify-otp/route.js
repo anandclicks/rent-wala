@@ -9,6 +9,7 @@ const schema = z.object({
   otp: z.string().length(6),
   purpose: z.enum(["login", "register"]),
   name: z.string().min(2).optional(),
+  mobile: z.string().regex(/^[6-9]\d{9}$/).optional(),
 });
 
 export async function POST(request) {
@@ -16,7 +17,7 @@ export async function POST(request) {
   const parsed = schema.safeParse(body);
   if (!parsed.success) return jsonError("Invalid request");
 
-  const { email, otp, purpose, name } = parsed.data;
+  const { email, otp, purpose, name, mobile } = parsed.data;
   const normalizedEmail = normalizeEmail(email);
   const verified = await verifyOtp({ email: normalizedEmail, code: otp, purpose });
   if (!verified.ok) return jsonError(verified.error, 401);
@@ -25,12 +26,18 @@ export async function POST(request) {
 
   if (purpose === "register") {
     if (!name) return jsonError("Name is required");
+    if (!mobile) return jsonError("Mobile number is required");
+    if (user) return jsonError("Account already exists. Please sign in.", 409);
+    if (await prisma.user.findUnique({ where: { mobile }, select: { id: true } })) {
+      return jsonError("This mobile number is already registered. Please sign in.", 409);
+    }
     user = await prisma.user.create({
-      data: { email: normalizedEmail, name, role: "USER" },
+      data: { email: normalizedEmail, name, mobile, role: "USER" },
     });
   }
 
   if (!user) return jsonError("User not found", 404);
+  if (user.blocked) return jsonError("This account is blocked. Please contact us.", 403);
 
   const token = await createSessionToken(user);
   await setSessionCookie(token);

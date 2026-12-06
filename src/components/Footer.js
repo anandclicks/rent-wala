@@ -3,6 +3,8 @@ import { Mail, MapPin, Phone } from "lucide-react";
 import Logo from "@/components/Logo";
 import { SUPPORT } from "@/components/layout/nav-config";
 
+const LINK_HREFS = { "Post Property": "/list-your-property", "My Properties": "/owner" };
+
 const COLUMNS = [
   {
     title: "Company",
@@ -77,7 +79,7 @@ export default function Footer() {
                   {col.links.map((link) => (
                     <li key={link}>
                       <Link
-                        href={link === "Post Property" ? "/list-your-property" : "#"}
+                        href={LINK_HREFS[link] || "#"}
                         className="inline-block text-sm text-slate-400 transition duration-200 hover:translate-x-0.5 hover:text-white"
                       >
                         {link}

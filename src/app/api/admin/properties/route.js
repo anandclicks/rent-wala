@@ -1,8 +1,11 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdmin, requireStaff } from "@/lib/auth";
 import { jsonError, jsonOk, parseBody } from "@/lib/api";
 import { slugify } from "@/lib/property-utils";
+import { refreshSiteListings } from "@/lib/listed-properties";
+import { expireLapsedPlans } from "@/lib/plans";
+import { logActivity } from "@/lib/activity";
 
 const propertySchema = z.object({
   title: z.string().min(3),
@@ -46,12 +49,53 @@ const propertySchema = z.object({
   status: z.enum(["DRAFT", "PUBLISHED"]).optional(),
 });
 
-export async function GET() {
-  const admin = await requireAdmin();
-  if (!admin) return jsonError("Unauthorized", 401);
+// "review" = waiting for approval (owner drafts from before approvals existed count too).
+const STATUS_FILTERS = {
+  review: { OR: [{ status: "PENDING" }, { status: "DRAFT", ownerName: { not: null } }] },
+  PUBLISHED: { status: "PUBLISHED" },
+  REJECTED: { status: "REJECTED" },
+  DELISTED: { status: "DELISTED" },
+  DRAFT: { status: "DRAFT" },
+};
+
+// The site's listing type for each DB category, so admin listings match the category filters.
+const PROPERTY_TYPE_BY_CATEGORY = {
+  APARTMENT: "flat",
+  STUDIO: "flat",
+  BUILDER_FLOOR: "flat",
+  PENTHOUSE: "villa",
+  VILLA: "villa",
+  INDEPENDENT_HOUSE: "house",
+  PG: "coliving",
+  COMMERCIAL: "office",
+  LAND: "land",
+};
+
+export async function GET(request) {
+  const staff = await requireStaff("listings:view");
+  if (!staff) return jsonError("Unauthorized", 401);
+
+  await expireLapsedPlans();
+  const { searchParams } = new URL(request.url);
+  const filter = STATUS_FILTERS[searchParams.get("status")] || {};
+  const q = searchParams.get("q")?.trim();
+  const where = q
+    ? {
+        AND: [
+          filter,
+          {
+            OR: ["title", "locality", "city", "ownerName", "ownerMobile", "ownerEmail"].map((f) => ({
+              [f]: { contains: q, mode: "insensitive" },
+            })),
+          },
+        ],
+      }
+    : filter;
 
   const properties = await prisma.property.findMany({
+    where,
     orderBy: { createdAt: "desc" },
+    include: { _count: { select: { inquiries: true } } },
   });
   return jsonOk({ properties });
 }
@@ -62,7 +106,7 @@ export async function POST(request) {
 
   const body = await parseBody(request);
   const parsed = propertySchema.safeParse(body);
-  if (!parsed.success) return jsonError(parsed.error.errors?.[0]?.message || "Invalid data");
+  if (!parsed.success) return jsonError(parsed.error.issues?.[0]?.message || "Invalid data");
 
   const data = parsed.data;
   let slug = slugify(`${data.title}-${data.locality}-${data.city}`);
@@ -73,6 +117,9 @@ export async function POST(request) {
     data: {
       ...data,
       slug,
+      // Admin-added listings show on the site like owner-posted ones.
+      ownerId: admin.id,
+      propertyType: PROPERTY_TYPE_BY_CATEGORY[data.category],
       beds: data.beds ?? null,
       baths: data.baths ?? null,
       areaSqft: data.areaSqft ?? null,
@@ -87,5 +134,7 @@ export async function POST(request) {
     },
   });
 
+  if (property.status === "PUBLISHED") refreshSiteListings();
+  await logActivity(admin, "listing.created", "Property", property.id, { title: property.title });
   return jsonOk({ property }, 201);
 }

@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 
 const PANEL_MAX_HEIGHT = 260;
 const PANEL_GAP = 8;
 const PANEL_MIN_WIDTH = 200;
+const subscribeNothing = () => () => {};
 
 export default function CustomSelect({
   value,
@@ -19,13 +20,12 @@ export default function CustomSelect({
   className = "",
 }) {
   const [open, setOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  // True in the browser, false while server rendering (the panel is portalled to <body>).
+  const mounted = useSyncExternalStore(subscribeNothing, () => true, () => false);
   const [panelStyle, setPanelStyle] = useState({});
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
   const panelRef = useRef(null);
-
-  useEffect(() => setMounted(true), []);
 
   const updatePosition = useCallback(() => {
     const el = triggerRef.current;

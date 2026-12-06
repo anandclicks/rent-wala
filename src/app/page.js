@@ -16,6 +16,7 @@ import CategoryCarousel from "@/components/CategoryCarousel";
 import FeaturedProperties from "@/components/FeaturedProperties";
 import ExploreCarouselSection from "@/components/ExploreCarouselSection";
 import { getAllProperties, getPropertiesByCategoryEnum } from "@/data/properties";
+import { syncListedProperties } from "@/lib/listed-properties";
 import { HERO_IMAGE_SOFTEN, HERO_SHADE } from "@/lib/hero-style";
 import { categoryHref, getCategory } from "@/data/categories";
 
@@ -37,7 +38,8 @@ const STATS = [
   { value: "4.8/5", label: "Average Rating", icon: Star },
 ];
 
-export default function Home() {
+export default async function Home() {
+  await syncListedProperties();
   const properties = getAllProperties();
   const pgs = getPropertiesByCategoryEnum("PG");
   const commercial = getPropertiesByCategoryEnum("COMMERCIAL");
