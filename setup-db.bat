@@ -1,5 +1,8 @@
 @echo off
 cd /d "%~dp0"
+echo === Closing old Node processes (they lock Prisma files) ===
+taskkill /F /IM node.exe >nul 2>&1
+timeout /t 2 >nul
 echo === Installing packages ===
 call npm install
 if errorlevel 1 goto fail

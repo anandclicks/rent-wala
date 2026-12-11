@@ -104,14 +104,15 @@ function rowsTable(rows) {
 /**
  * Send a short notification email: a heading, an optional line of text, a label/value table and
  * an optional button. `rows` is [label, value][]. Never throws: a failed alert must not fail the
- * request that triggered it. Outside production it only logs, so testing never emails anyone.
+ * request that triggered it. Outside production it only logs (unless SEND_EMAILS_IN_DEV=1), so testing never emails anyone by accident.
  */
 export async function sendNotification({ to, subject, intro = "", rows = [], link = "", linkLabel = "Open" }) {
   const apiKey = process.env.BREVO_API_KEY;
   const senderEmail = process.env.BREVO_EMAIL_SENDER;
   const senderName = process.env.BREVO_EMAIL_SENDER_NAME || "Property Rent Wala";
 
-  if (process.env.NODE_ENV !== "production" || !to || !apiKey || !senderEmail) {
+  const sendInDev = process.env.SEND_EMAILS_IN_DEV === "1";
+  if ((process.env.NODE_ENV !== "production" && !sendInDev) || !to || !apiKey || !senderEmail) {
     console.log(`[EMAIL → ${to || "nobody"}] ${subject}`, Object.fromEntries(rows));
     return;
   }

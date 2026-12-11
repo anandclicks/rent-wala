@@ -33,8 +33,8 @@ export async function POST(request, { params }) {
     refreshSiteListings();
     await notifyOwner(
       listing.ownerEmail,
-      `Your property is live: ${listing.title}`,
-      "Our team has checked and approved your listing. Tenants can now find it on Property Rent Wala.",
+      "Your property has been listed successfully",
+      `Good news! Our team has reviewed and approved "${listing.title}". It is now live on Property Rent Wala and tenants can find it.`,
       [["Property", `${listing.title}, ${listing.locality}, ${listing.city}`]],
       appUrl(`/property/${listing.slug}`)
     );

@@ -73,7 +73,7 @@ function inferFurnishing(amenities = []) {
 
 function buildRoomOptions(item, images) {
   const category = mapScrapedType(item.property_type);
-  const thumb = images[0] || "/logo-brand.png";
+  const thumb = images[0] || "/logo-brand-v3.png";
 
   if (category === "PG") {
     const raw = item.raw || {};
@@ -149,7 +149,7 @@ export function transformScrapedProperty(item, index = 0) {
   const category = mapScrapedType(item.property_type);
   const slug = item.slug || `property-${item.id}`;
   const locality = extractLocality(item);
-  const images = item.images?.length ? item.images : ["/logo-brand.png"];
+  const images = item.images?.length ? item.images : ["/logo-brand-v3.png"];
   const furnishing = inferFurnishing(item.amenities);
   const roomOptions = buildRoomOptions(item, images);
   const { beds, roomType } = parseRoomType(item);

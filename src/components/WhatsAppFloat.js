@@ -9,7 +9,7 @@ export default function WhatsAppFloat({ number = "" }) {
   // Detail pages carry WhatsApp in their mobile contact bar (and admin has no use for it),
   // so the float is desktop-only there.
   const desktopOnly = pathname.startsWith("/property/") || pathname.startsWith("/admin");
-  const position = desktopOnly ? "hidden lg:grid bottom-6" : "grid bottom-5 lg:bottom-6";
+  const position = desktopOnly ? "hidden lg:grid bottom-6" : "grid bottom-20 lg:bottom-6";
 
   return (
     <a

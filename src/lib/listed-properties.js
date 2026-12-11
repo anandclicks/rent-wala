@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { registerListedProperties } from "@/data/properties";
 
-const PLACEHOLDER_IMAGE = "/logo-brand.png";
+const PLACEHOLDER_IMAGE = "/logo-brand-v3.png";
 
 /** The deposit the owner entered; the listing form stores it as a "Security deposit ₹36,000" highlight. */
 function depositFromHighlights(highlights = []) {

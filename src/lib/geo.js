@@ -39,26 +39,33 @@ function saveCoords(coords) {
   }
 }
 
+/** The visitor's saved answer to the location prompt: "allowed" | "blocked" | "dismissed" | null. */
+export function getNearbyPromptAnswer() {
+  if (typeof window === "undefined") return "dismissed";
+  try {
+    return localStorage.getItem(PROMPT_KEY) || sessionStorage.getItem(PROMPT_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * True once the visitor has answered the location prompt. "Allow" / "blocked" are remembered for good;
- * "Not now" only lasts for this visit, so the prompt comes back the next time the site is opened.
+ * True once the visitor has answered the location prompt in any way (Allow, blocked, "Not now" or
+ * closed it). The answer is remembered on this device, so the prompt is not shown again and again.
  */
 export function wasNearbyPromptAnswered() {
-  if (typeof window === "undefined") return true;
-  try {
-    const saved = localStorage.getItem(PROMPT_KEY);
-    // Older builds kept "dismissed" forever; treat it as unanswered so the prompt comes back.
-    return Boolean((saved && saved !== "dismissed") || sessionStorage.getItem(PROMPT_KEY));
-  } catch {
-    return false;
-  }
+  return getNearbyPromptAnswer() !== null;
 }
 
 export function markNearbyPromptAnswered(answer) {
   try {
-    (answer === "dismissed" ? sessionStorage : localStorage).setItem(PROMPT_KEY, answer);
+    localStorage.setItem(PROMPT_KEY, answer);
   } catch {
-    // Ignore — worst case the prompt shows again next visit.
+    try {
+      sessionStorage.setItem(PROMPT_KEY, answer);
+    } catch {
+      // Ignore — storage is blocked entirely.
+    }
   }
 }
 

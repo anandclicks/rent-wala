@@ -190,7 +190,7 @@ export default function OwnerDashboard() {
 
 function ListingCard({ listing: l, onAction, onDelete, onReload }) {
   const status = STATUS[l.status] || { label: l.status, className: "bg-surface text-muted" };
-  const image = l.images?.[0] || "/logo-brand.png";
+  const image = l.images?.[0] || "/logo-brand-v3.png";
 
   return (
     <section className="card overflow-hidden">

@@ -158,7 +158,7 @@ function ListingsInner() {
             return (
               <div key={p.id} className="card flex flex-col gap-4 p-4 sm:flex-row">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.images?.[0] || "/logo-brand.png"} alt="" className="h-24 w-full shrink-0 rounded-lg bg-surface object-cover sm:w-36" />
+                <img src={p.images?.[0] || "/logo-brand-v3.png"} alt="" className="h-24 w-full shrink-0 rounded-lg bg-surface object-cover sm:w-36" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-semibold text-ink">{p.title}</p>

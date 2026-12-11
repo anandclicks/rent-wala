@@ -9,7 +9,7 @@ const schema = z.object({
   otp: z.string().length(6),
   purpose: z.enum(["login", "register"]),
   name: z.string().min(2).optional(),
-  mobile: z.string().regex(/^[6-9]\d{9}$/).optional(),
+  mobile: z.string().regex(/^\d{10}$/).optional(),
 });
 
 export async function POST(request) {
@@ -32,7 +32,13 @@ export async function POST(request) {
       return jsonError("This mobile number is already registered. Please sign in.", 409);
     }
     user = await prisma.user.create({
-      data: { email: normalizedEmail, name, mobile, role: "USER" },
+      data: {
+        email: normalizedEmail,
+        name,
+        mobile,
+        // The configured admin email becomes the admin when it signs up.
+        role: normalizedEmail === normalizeEmail(process.env.ADMIN_EMAIL || "") ? "ADMIN" : "USER",
+      },
     });
   }
 

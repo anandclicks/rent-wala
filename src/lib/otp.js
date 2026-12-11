@@ -42,16 +42,20 @@ export async function createAndSendOtp({ email, name, purpose }) {
     },
   });
 
+  const isDev = process.env.NODE_ENV === "development";
   try {
     await sendOtpEmail(normalizedEmail, name, code, OTP_TTL_MS / 60000);
   } catch (err) {
     console.error("OTP email failed:", err.message);
-    await prisma.otpCode.deleteMany({ where: { email: normalizedEmail, purpose } });
-    throw new Error("We couldn't send the OTP email right now. Please try again in a few minutes.");
+    if (!isDev) {
+      await prisma.otpCode.deleteMany({ where: { email: normalizedEmail, purpose } });
+      throw new Error("We couldn't send the OTP email right now. Please try again in a few minutes.");
+    }
   }
 
-  // The code is never returned: it reaches the user only by email.
-  return { expiresAt };
+  // In production the code reaches the user only by email. On a local dev server it is also
+  // returned so sign-in can be tested without a working mailbox.
+  return { expiresAt, devOtp: isDev ? code : undefined };
 }
 
 export async function verifyOtp({ email, code, purpose }) {

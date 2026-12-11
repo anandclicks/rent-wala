@@ -6,7 +6,7 @@ import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 const schema = z.object({
   email: z.string().email(),
-  purpose: z.enum(["owner-signup", "owner-reset"]),
+  purpose: z.enum(["owner-signup", "owner-login"]),
   name: z.string().trim().min(2).max(80).optional(),
   mobile: z.string().regex(/^[6-9]\d{9}$/).optional(),
 });
@@ -26,7 +26,7 @@ export async function POST(request) {
   if (purpose === "owner-signup") {
     if (!name) return jsonError("Enter your name");
     if (!mobile) return jsonError("Enter a valid 10-digit mobile number");
-    if (existing?.passwordHash) return jsonError("This email is already registered. Please log in.", 409);
+    if (existing?.role === "OWNER") return jsonError("This email is already registered. Please log in.", 409);
     if (existing && !["USER", "OWNER"].includes(existing.role)) {
       return jsonError("This email belongs to a team account. Use a different email.", 409);
     }
@@ -40,14 +40,12 @@ export async function POST(request) {
       return jsonError("This mobile number is already registered with another email.", 409);
     }
   } else if (!existing || existing.role !== "OWNER" || existing.blocked) {
-    // Owners who signed up with an OTP only (no password yet) can set one here too.
-    // Don't reveal whether the email exists.
-    return jsonOk(SENT);
+    return jsonError("No owner account found for this email. Please sign up first.", 404);
   }
 
   try {
     const result = await createAndSendOtp({ email, name: name || existing?.name, purpose });
-    return jsonOk({ ...SENT, expiresAt: result.expiresAt });
+    return jsonOk({ ...SENT, expiresAt: result.expiresAt, devOtp: result.devOtp });
   } catch (err) {
     return jsonError(err.message || "Failed to send OTP", err.message?.startsWith("Please wait") ? 429 : 500);
   }

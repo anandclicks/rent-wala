@@ -123,7 +123,7 @@ export default function PostPropertyPanel() {
                 <li key={l.id} className="flex items-center gap-3 py-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={l.images?.[0] || "/logo-brand.png"}
+                    src={l.images?.[0] || "/logo-brand-v3.png"}
                     alt=""
                     className="h-14 w-20 shrink-0 rounded-lg border border-line object-cover"
                   />

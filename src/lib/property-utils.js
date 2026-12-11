@@ -80,7 +80,7 @@ export function formatPropertyForCard(p) {
     baths: p.baths,
     area: p.areaSqft ? `${p.areaSqft.toLocaleString("en-IN")} Sq.Ft` : null,
     areaSqft: p.areaSqft,
-    image: p.images?.[0] || "/logo-brand.png",
+    image: p.images?.[0] || "/logo-brand-v3.png",
     images: p.images,
     amenities: p.amenities,
     featureTags: p.featureTags || [],

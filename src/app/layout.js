@@ -2,6 +2,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import MobileBottomNav from "@/components/layout/MobileBottomNav";
 import WhatsAppFloat from "@/components/WhatsAppFloat";
 import StartupLocationPrompt from "@/components/StartupLocationPrompt";
 import ConfirmHost from "@/components/ConfirmDialog";
@@ -52,6 +53,7 @@ export default async function RootLayout({ children }) {
           <Navbar />
           <main className="flex-1">{children}</main>
           <Footer />
+          <MobileBottomNav />
           <WhatsAppFloat number={SITE_CONFIG.whatsappNumber || ""} />
           <StartupLocationPrompt />
           <ConfirmHost />

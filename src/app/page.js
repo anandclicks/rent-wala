@@ -15,9 +15,9 @@ import HeroSearch from "@/components/HeroSearch";
 import CategoryCarousel from "@/components/CategoryCarousel";
 import FeaturedProperties from "@/components/FeaturedProperties";
 import ExploreCarouselSection from "@/components/ExploreCarouselSection";
-import { getAllProperties, getPropertiesByCategoryEnum } from "@/data/properties";
+import { allLocalities, getAllProperties, getPropertiesByCategoryEnum } from "@/data/properties";
+import { HowItWorks, PopularLocalities, PostPropertyBanner, RecentListings, ServicesGrid, TopCities } from "@/components/home/HomeSections";
 import { syncListedProperties } from "@/lib/listed-properties";
-import { HERO_IMAGE_SOFTEN, HERO_SHADE } from "@/lib/hero-style";
 import { categoryHref, getCategory } from "@/data/categories";
 
 const PG = getCategory("pg");
@@ -45,6 +45,28 @@ export default async function Home() {
   const commercial = getPropertiesByCategoryEnum("COMMERCIAL");
   const flats = getPropertiesByCategoryEnum("FLATS");
 
+  // Live numbers for the new sections, from the same data the site already lists.
+  const localities = allLocalities();
+  const cityMap = new Map();
+  for (const l of localities) cityMap.set(l.city, (cityMap.get(l.city) || 0) + l.count);
+  const cities = [...cityMap].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count).slice(0, 6);
+  const localityGroups = cities.slice(0, 4).map((c) => ({
+    city: c.name,
+    items: localities.filter((l) => l.city === c.name).slice(0, 5).map((l) => ({ name: l.name, count: l.count })),
+  }));
+  // The first 8 featured ones already show in "Featured Properties"; this row carries the next ones.
+  const premium = properties.filter((p) => p.featured).slice(8, 18);
+  const recent = properties.slice(-12).reverse().map((p) => ({
+    title: p.title,
+    href: p.slug ? `/property/${p.slug}` : "/search",
+    place: [p.locality, p.city].filter(Boolean).join(", "),
+  }));
+  const bannerStats = [
+    { value: `${properties.length}+`, label: "Properties" },
+    { value: `${cityMap.size}`, label: "Cities" },
+    { value: `${new Set(localities.map((l) => l.name)).size}+`, label: "Localities" },
+  ];
+
   return (
     <>
       <Hero />
@@ -58,6 +80,16 @@ export default async function Home() {
         </div>
       </div>
       <FeaturedProperties properties={properties} />
+      <TopCities cities={cities} />
+      {premium.length >= 3 && (
+        <ExploreCarouselSection
+          title="Premium Properties"
+          subtitle="Top picks from verified owners"
+          viewAllHref="/search"
+          items={premium}
+          className="bg-surface"
+        />
+      )}
       <DualCTA />
       <ExploreCarouselSection
         title={PG.label}
@@ -78,6 +110,11 @@ export default async function Home() {
         viewAllHref={categoryHref(FLATS)}
         items={flats}
       />
+      <HowItWorks />
+      <PostPropertyBanner stats={bannerStats} cities={cities} />
+      <PopularLocalities groups={localityGroups} />
+      <ServicesGrid />
+      <RecentListings items={recent} />
       <StatsSection />
     </>
   );
@@ -91,27 +128,38 @@ const AVATARS = [
 
 function Hero() {
   return (
-    <section className="hidden bg-white pb-2 pt-6 lg:block">
+    <section className="bg-white pb-2 pt-3 sm:pt-6">
       <div className="container-page">
         <div className="relative isolate overflow-hidden rounded-3xl">
-          {/* A background image scoped to lg, because a hidden <img> would still download on phones. */}
+          {/* Skyline background, shared by every screen size. */}
           <div
-            className="absolute inset-0 -z-10 bg-cover bg-[center_40%] lg:bg-[url('/mainbgimage.jpg')]"
-            style={HERO_IMAGE_SOFTEN}
+            className="absolute inset-0 -z-10"
+            style={{
+              backgroundColor: "#9ed9fb",
+              backgroundImage: "url('/hero-skyline.jpg')",
+              backgroundSize: "100% auto",
+              backgroundPosition: "center bottom",
+              backgroundRepeat: "no-repeat",
+              filter: "blur(3px)",
+              transform: "scale(1.04)",
+            }}
           />
-          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-navy/90 via-brand-darker/70 to-brand/20" />
-          <div className="absolute inset-0 -z-10" style={HERO_SHADE} />
+          {/* Soft white wash on the text side so the heading stays crisp over the blurred sky. */}
+          <div
+            className="absolute inset-0 -z-10"
+            style={{ backgroundImage: "linear-gradient(100deg, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0.35) 45%, rgba(255,255,255,0) 75%)" }}
+          />
 
-          <div className="grid items-end gap-8 px-4 py-8 sm:px-8 sm:py-12 lg:grid-cols-[1fr_auto] lg:px-12 lg:py-16">
+          <div className="grid items-end gap-8 px-4 pb-0 pt-7 sm:px-8 sm:pt-12 lg:grid-cols-[1fr_auto] lg:px-12 lg:pt-14" style={{ paddingBottom: "clamp(120px, 17vw, 240px)" }}>
             <div className="animate-fade-up">
-              <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-white ring-1 ring-white/20 backdrop-blur-sm">
+              <p className="inline-flex items-center gap-2 rounded-full bg-white/70 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-brand ring-1 ring-brand/20 backdrop-blur-sm">
                 <span className="h-1.5 w-1.5 rounded-full bg-accent" />
                 Homes for a Better Tomorrow
               </p>
-              <h1 className="mt-4 max-w-xl text-[2rem] font-extrabold leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-[3.25rem]">
+              <h1 className="mt-4 max-w-xl text-[2rem] font-extrabold leading-[1.1] tracking-tight text-ink sm:text-5xl lg:text-[3.25rem]" style={{ color: "#0f172a" }}>
                 Find a Place You&apos;ll Love
               </h1>
-              <p className="mt-3 max-w-lg text-sm leading-relaxed text-white/85 sm:text-[15px]">
+              <p className="mt-3 max-w-lg text-sm font-medium leading-relaxed text-ink sm:text-[15px]">
                 Buy, Rent or Book PG — Verified Listings, Trusted Owners, Hassle-Free Experience
               </p>
               <div className="mt-6 sm:mt-8">
@@ -120,7 +168,7 @@ function Hero() {
             </div>
 
             <div className="hidden flex-col items-end pb-12 lg:flex">
-              <p className="font-script mb-3 text-right text-[2.1rem] leading-none text-white drop-shadow-md">
+              <p className="font-script mb-3 text-right text-[2.1rem] leading-none text-brand-dark">
                 More Than Just a Home
               </p>
               <div className="rounded-2xl bg-white/95 p-4 shadow-pop ring-1 ring-black/5 backdrop-blur-sm">

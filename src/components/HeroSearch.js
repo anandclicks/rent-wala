@@ -160,7 +160,7 @@ export default function HeroSearch() {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <span className="flex items-center gap-1 text-xs font-medium text-white/90">
+        <span className="flex items-center gap-1 text-xs font-medium text-ink/70">
           <TrendingUp className="h-4 w-4" />
           Popular:
         </span>
@@ -172,7 +172,7 @@ export default function HeroSearch() {
               setLookingFor(tag.lookingFor);
               runSearch({ location: tag.location, lookingFor: tag.lookingFor, size: "" });
             }}
-            className="h-8 cursor-pointer rounded-full border border-white/30 bg-white/10 px-3 text-xs font-medium text-white backdrop-blur-sm transition duration-200 hover:border-white/60 hover:bg-white/20 active:scale-[0.97]"
+            className="h-8 cursor-pointer rounded-full border border-brand/20 bg-white/75 px-3 text-xs font-medium text-brand backdrop-blur-sm transition duration-200 hover:border-brand/40 hover:bg-white active:scale-[0.97]"
           >
             {tag.label}
           </button>

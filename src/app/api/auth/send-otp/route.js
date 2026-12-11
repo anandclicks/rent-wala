@@ -8,7 +8,7 @@ const schema = z.object({
   email: z.string().email(),
   purpose: z.enum(["login", "register"]),
   name: z.string().min(2).optional(),
-  mobile: z.string().regex(/^[6-9]\d{9}$/).optional(),
+  mobile: z.string().regex(/^\d{10}$/).optional(),
 });
 
 export async function POST(request) {
@@ -31,6 +31,9 @@ export async function POST(request) {
     if (existing) return jsonError("Account already exists. Please sign in.", 409);
     if (!name) return jsonError("Name is required for sign up");
     if (!mobile) return jsonError("Enter a valid 10-digit mobile number");
+    if (!/^[6-9]/.test(mobile) && normalizedEmail !== normalizeEmail(process.env.ADMIN_EMAIL || "")) {
+      return jsonError("Enter a valid 10-digit mobile number");
+    }
     const mobileTaken = await prisma.user.findUnique({ where: { mobile }, select: { id: true } });
     if (mobileTaken) return jsonError("This mobile number is already registered. Please sign in.", 409);
   }
@@ -41,7 +44,7 @@ export async function POST(request) {
       name: name || existing?.name,
       purpose,
     });
-    return jsonOk({ message: "OTP sent to your email", expiresAt: result.expiresAt });
+    return jsonOk({ message: "OTP sent to your email", expiresAt: result.expiresAt, devOtp: result.devOtp });
   } catch (err) {
     return jsonError(err.message || "Failed to send OTP", err.message?.startsWith("Please wait") ? 429 : 500);
   }

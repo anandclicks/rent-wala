@@ -4,7 +4,7 @@
  */
 
 /** Slight blur on the photo; scaled up so the blurred edges don't show inside the rounded card. */
-export const HERO_IMAGE_SOFTEN = { filter: "blur(3px)", transform: "scale(1.05)" };
+export const HERO_IMAGE_SOFTEN = {};
 
 /** Dark wash over the photo, on top of the blue gradient. */
-export const HERO_SHADE = { backgroundColor: "rgba(15, 23, 42, 0.35)" };
+export const HERO_SHADE = { backgroundColor: "rgba(15, 23, 42, 0.18)" };

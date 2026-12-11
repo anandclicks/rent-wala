@@ -15,12 +15,13 @@ export default function AuthModal({ open, mode, onClose, onLogin, onSwitchMode }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [resendIn, setResendIn] = useState(0);
+  const [devOtp, setDevOtp] = useState("");
   const firstOtpRef = useRef(null);
 
   const isSignUp = mode === "signup";
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const nameValid = !isSignUp || name.trim().length >= 2;
-  const mobileValid = !isSignUp || /^[6-9]\d{9}$/.test(mobile);
+  const mobileValid = !isSignUp || /^\d{10}$/.test(mobile);
   const canSendOtp = emailValid && nameValid && mobileValid;
   const otpValue = otp.join("");
   const canVerify = otpValue.length === OTP_LENGTH;
@@ -87,6 +88,7 @@ export default function AuthModal({ open, mode, onClose, onLogin, onSwitchMode }
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to send OTP");
       setStep("otp");
+      setDevOtp(data.devOtp || "");
       setResendIn(RESEND_SECONDS);
       setOtp(Array(OTP_LENGTH).fill(""));
     } catch (err) {
@@ -278,6 +280,7 @@ export default function AuthModal({ open, mode, onClose, onLogin, onSwitchMode }
               </button>
 
               <p className="text-center text-sm text-muted">
+                {devOtp && <span className="mb-1 block text-xs text-gray-500">Dev mode OTP: <b data-testid="dev-otp">{devOtp}</b></span>}
                 {resendIn > 0 ? (
                   <>Resend OTP in {resendIn}s</>
                 ) : (

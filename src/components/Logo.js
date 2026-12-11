@@ -21,11 +21,11 @@ function LogoMark({ className = "h-10 w-10 text-brand" }) {
 function LogoVideo({ className = "" }) {
   return (
     <Image
-      src="/logo-brand.png"
-      width={1239}
-      height={394}
+      src="/logo-brand-v3.png"
+      width={1404}
+      height={390}
       alt="Property Rent Wala"
-      className={`block h-9 w-auto max-w-[10rem] object-contain object-left [transform:translateZ(0)] sm:h-10 sm:max-w-[11rem] ${className}`}
+      className={`block h-10 w-auto max-w-[9.5rem] object-contain object-left [transform:translateZ(0)] sm:h-11 sm:max-w-[11rem] lg:h-12 lg:max-w-[13rem] ${className}`}
     />
   );
 }
@@ -37,7 +37,7 @@ function LogoBrandLight({ className = "" }) {
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/logo-brand.png"
+        src="/logo-brand-v3.png"
         alt="Property Rent Wala"
         className="h-9 w-auto max-w-[10rem] object-contain sm:h-10 sm:max-w-[11rem]"
       />

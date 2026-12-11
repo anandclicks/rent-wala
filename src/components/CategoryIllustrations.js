@@ -3,7 +3,7 @@
  * All share a 64×64 canvas so they sit evenly inside the category tiles.
  */
 
-/** Logo sky blue (sampled from /public/logo-brand.png). */
+/** Logo sky blue (sampled from /public/logo-brand-v3.png). */
 export const LOGO_BLUE = "#00adef";
 /** Accent fill: logo blue by default; a wrapper can recolour it with the --art-accent CSS variable. */
 const Y = `var(--art-accent, ${LOGO_BLUE})`;

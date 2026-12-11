@@ -1,11 +1,12 @@
 import data from "@/data/data.json";
-import { KeyRound, Tag } from "lucide-react";
+import { KeyRound } from "lucide-react"; // add Tag back when Sell returns
 import { CATEGORY_PARAM, PROPERTY_CATEGORIES, categoryHref } from "@/data/categories";
 
-/** Header bar (desktop) and the "Browse" group of the mobile menu: just Rent and Sell. */
+/** Header bar (desktop) and the "Browse" group of the mobile menu: just Rent for now (Sell comes later). */
 export const DESKTOP_NAV_LINKS = [
   { label: "Rent", href: "/search?listingType=RENT", icon: KeyRound, match: { listingType: "RENT" } },
-  { label: "Sell", href: "/list-your-property", icon: Tag, path: "/list-your-property" },
+  // Sell is added later:
+  // { label: "Sell", href: "/list-your-property", icon: Tag, path: "/list-your-property" },
 ];
 
 /** The site's categories (from data/categories.js) as menu links. */

@@ -7,6 +7,7 @@ import { ChevronDown, Heart, MapPin, Menu, Plus, UserRound, Check } from "lucide
 import Logo from "@/components/Logo";
 import Dropdown, { DropdownItem } from "@/components/ui/Dropdown";
 import MobileMenu from "@/components/layout/MobileMenu";
+import AccountMenu from "@/components/layout/AccountMenu";
 import { NavbarSearch, NavbarSearchWithParams } from "@/components/layout/NavbarSearch";
 import { CITIES, DESKTOP_NAV_LINKS, isLinkActive } from "@/components/layout/nav-config";
 import { useWishlist } from "@/lib/wishlist";
@@ -180,9 +181,7 @@ export default function Navbar() {
           {/* Phones show just the logo and a hamburger on the right; the drawer holds the rest. */}
           <div className="ml-auto flex items-center gap-0.5 sm:gap-1 lg:ml-0 lg:gap-2">
             <WishlistButton className="hidden lg:inline-block" />
-            <button type="button" aria-label="Account" className="icon-btn hidden lg:grid">
-              <UserRound className="h-[22px] w-[22px]" />
-            </button>
+            <AccountMenu />
             <PostPropertyButton className="ml-2 hidden lg:inline-flex" />
             <button
               type="button"
@@ -196,18 +195,14 @@ export default function Navbar() {
           </div>
         </div>
 
-        {/* Row 2 — desktop category bar */}
-        <div className="hidden border-t border-line lg:block">
-          <div className="container-page flex items-center justify-between">
-            <Suspense fallback={<CategoryBar params={null} />}>
-              <CategoryBarWithParams />
-            </Suspense>
-            <p className="hidden items-center gap-1.5 text-xs font-medium text-muted xl:flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-success" />
-              Verified listings · Zero brokerage
-            </p>
-          </div>
+        {/* Phones and tablets: the search bar sits on its own full-width row under the logo. */}
+        <div className="container-page pb-3 lg:hidden" style={{ paddingBottom: 12 }}>
+          <Suspense fallback={<NavbarSearch className="w-full" />}>
+            <NavbarSearchWithParams className="w-full" />
+          </Suspense>
         </div>
+
+        {/* Row 2 (Rent / Sell category bar) removed: the search bar above covers it. Restore from git history when Sell returns. */}
       </header>
 
       <MobileMenu open={menuOpen} focusSearch={focusSearch} onClose={() => setMenuOpen(false)} />
