@@ -97,13 +97,13 @@ export default function AdminShell({ children }) {
     <div className="min-h-screen bg-surface">
       <div className="border-b border-line bg-white">
         <div className="container-page flex items-center justify-between py-4">
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-wider text-brand">Admin Panel</p>
-            <p className="flex items-center gap-1 text-sm text-muted">
-              <ShieldCheck className="h-3.5 w-3.5" /> {user.isMainAdmin ? `${user.email} · Main Admin` : `${user.name || user.email} · ${ROLE_LABELS[user.role]}`}
+            <p className="flex min-w-0 items-center gap-1 text-xs text-muted sm:text-sm">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{user.isMainAdmin ? `${user.email} · Main Admin` : `${user.name || user.email} · ${ROLE_LABELS[user.role]}`}</span>
             </p>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex shrink-0 items-center gap-3 whitespace-nowrap sm:gap-4">
             <Link href="/" target="_blank" rel="noopener" className="link text-sm">
               <ExternalLink className="h-4 w-4" />
               Open website
@@ -123,12 +123,12 @@ export default function AdminShell({ children }) {
       </div>
 
       <div className="container-page grid gap-6 py-6 lg:grid-cols-[220px_1fr] lg:gap-8 lg:py-8">
-        <nav className="no-scrollbar flex gap-2 overflow-x-auto lg:flex-col lg:gap-1 lg:overflow-visible">
+        <nav className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:flex lg:flex-col lg:gap-1">
           {NAV.filter((item) => allowed(user, item.perm)).map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className={`flex shrink-0 items-center gap-2.5 rounded-lg px-4 py-2.5 text-sm font-medium transition ${
+              className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1.5 py-3 text-center text-xs font-medium leading-tight transition lg:flex-row lg:justify-start lg:gap-2.5 lg:px-4 lg:py-2.5 lg:text-left lg:text-sm ${
                 pathname === item.href || (!item.exact && pathname.startsWith(item.href + "/"))
                   ? "bg-brand text-white shadow-sm shadow-brand/20"
                   : "bg-white text-ink/80 ring-1 ring-line hover:text-brand lg:bg-transparent lg:ring-0 lg:hover:bg-white"

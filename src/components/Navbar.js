@@ -125,7 +125,7 @@ export function PostPropertyButton({ className = "" }) {
       href="/list-your-property"
       className={`group relative rounded-full bg-brand shadow-sm shadow-brand/25 transition hover:bg-brand-dark hover:shadow-md hover:shadow-brand/30 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25 active:scale-[0.98] ${className}`}
     >
-      <span className="flex h-[42px] items-center gap-1.5 rounded-full px-5 text-sm font-bold tracking-wide text-white">
+      <span className="flex h-[42px] items-center gap-1.5 rounded-full px-4 text-sm font-bold tracking-wide text-white xl:px-5">
         <Plus className="h-[18px] w-[18px] transition-transform duration-300 group-hover:rotate-90" />
         POST PROPERTY
       </span>
@@ -165,7 +165,7 @@ export default function Navbar() {
         }`}
       >
         {/* Row 1 — logo, location, search, actions */}
-        <div className="container-page flex h-16 items-center gap-2 sm:gap-3 lg:h-[4.5rem] lg:gap-5">
+        <div className="container-page flex h-16 items-center gap-2 sm:gap-3 lg:h-[4.5rem] lg:gap-3 xl:gap-5">
           <Logo variant="brand" />
 
           <div className="hidden lg:block">
@@ -174,15 +174,15 @@ export default function Navbar() {
             </Suspense>
           </div>
 
-          <Suspense fallback={<NavbarSearch className="hidden flex-1 lg:block" />}>
-            <NavbarSearchWithParams className="hidden flex-1 lg:block" />
+          <Suspense fallback={<NavbarSearch className="hidden min-w-0 flex-1 lg:block" />}>
+            <NavbarSearchWithParams className="hidden min-w-0 flex-1 lg:block" />
           </Suspense>
 
           {/* Phones show just the logo and a hamburger on the right; the drawer holds the rest. */}
-          <div className="ml-auto flex items-center gap-0.5 sm:gap-1 lg:ml-0 lg:gap-2">
+          <div className="ml-auto flex items-center gap-0.5 sm:gap-1 lg:ml-0 lg:shrink-0 lg:gap-1 xl:gap-2">
             <WishlistButton className="hidden lg:inline-block" />
             <AccountMenu />
-            <PostPropertyButton className="ml-2 hidden lg:inline-flex" />
+            <PostPropertyButton className="ml-1 hidden lg:inline-flex xl:ml-2" />
             <button
               type="button"
               onClick={() => openMenu()}
