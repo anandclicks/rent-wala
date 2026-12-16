@@ -1,23 +1,20 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import PropertyCard from "@/components/PropertyCard";
 import SectionHeader from "@/components/ui/SectionHeader";
-import { PROPERTY_CATEGORIES, cardMatchesCategory, getCategory } from "@/data/categories";
+import { PROPERTY_CATEGORIES } from "@/data/categories";
 
 const FILTERS = [
   { label: "All", value: "ALL" },
   ...PROPERTY_CATEGORIES.map((c) => ({ label: c.label, value: c.key })),
 ];
 
-export default function FeaturedProperties({ properties }) {
+/** `groups` maps a tab ("ALL" or a category key) to the few cards it shows. */
+export default function FeaturedProperties({ groups }) {
   const [active, setActive] = useState("ALL");
 
-  const filtered = useMemo(() => {
-    const category = getCategory(active);
-    if (!category) return properties;
-    return properties.filter((p) => cardMatchesCategory(p, category));
-  }, [properties, active]);
+  const filtered = groups[active] || [];
 
   return (
     <section className="bg-surface py-10 lg:py-14">

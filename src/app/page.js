@@ -18,7 +18,7 @@ import ExploreCarouselSection from "@/components/ExploreCarouselSection";
 import { allLocalities, getAllProperties, getPropertiesByCategoryEnum } from "@/data/properties";
 import { HowItWorks, PopularLocalities, PostPropertyBanner, RecentListings, ServicesGrid, TopCities } from "@/components/home/HomeSections";
 import { syncListedProperties } from "@/lib/listed-properties";
-import { categoryHref, getCategory } from "@/data/categories";
+import { PROPERTY_CATEGORIES, cardMatchesCategory, categoryHref, getCategory } from "@/data/categories";
 
 const PG = getCategory("pg");
 const COMMERCIAL = getCategory("commercial");
@@ -41,9 +41,12 @@ const STATS = [
 export default async function Home() {
   await syncListedProperties();
   const properties = getAllProperties();
-  const pgs = getPropertiesByCategoryEnum("PG");
-  const commercial = getPropertiesByCategoryEnum("COMMERCIAL");
-  const flats = getPropertiesByCategoryEnum("FLATS");
+  // Only what the page shows is sent to the browser (the full lists are thousands of listings, "View all" has the rest).
+  const pgs = getPropertiesByCategoryEnum("PG").slice(0, 12);
+  const commercial = getPropertiesByCategoryEnum("COMMERCIAL").slice(0, 12);
+  const flats = getPropertiesByCategoryEnum("FLATS").slice(0, 12);
+  const featuredGroups = { ALL: properties.slice(0, 8) };
+  for (const c of PROPERTY_CATEGORIES) featuredGroups[c.key] = properties.filter((p) => cardMatchesCategory(p, c)).slice(0, 8);
 
   // Live numbers for the new sections, from the same data the site already lists.
   const localities = allLocalities();
@@ -79,7 +82,7 @@ export default async function Home() {
           <FeatureStrip />
         </div>
       </div>
-      <FeaturedProperties properties={properties} />
+      <FeaturedProperties groups={featuredGroups} />
       <TopCities cities={cities} />
       {premium.length >= 3 && (
         <ExploreCarouselSection
