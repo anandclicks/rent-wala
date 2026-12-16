@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { LayoutDashboard, LogIn, LogOut, PlusCircle, ShieldCheck, UserPlus } from "lucide-react";
 import Dropdown, { DropdownItem } from "@/components/ui/Dropdown";
 
-const STAFF = ["ADMIN", "SALES_MANAGER", "SALES_EXECUTIVE", "SUPPORT"];
+const STAFF = ["ADMIN", "SECONDARY_ADMIN", "MANAGER", "SALES_MANAGER", "SALES_EXECUTIVE", "SUPPORT"];
 
 /** "Login" button in the header: owner or admin login when signed out, quick links and logout when signed in. */
 export default function AccountMenu({ className = "" }) {

@@ -196,11 +196,11 @@ export function RecentListings({ items }) {
     <section className="bg-white py-10">
       <div className="container-page">
         <SectionHeader title="Recently Added" subtitle="New properties on Property Rent Wala" href="/search" />
-        <ul className="mt-5 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-5 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((it) => (
-            <li key={it.href}>
-              <Link href={it.href} className="flex items-baseline gap-2 border-b border-line py-2 text-sm hover:text-brand">
-                <span className="truncate font-medium text-ink">{it.title}</span>
+            <li key={it.href} className="min-w-0">
+              <Link href={it.href} className="flex min-w-0 items-baseline gap-2 border-b border-line py-2 text-sm hover:text-brand">
+                <span className="min-w-0 truncate font-medium text-ink">{it.title}</span>
                 <span className="ml-auto shrink-0 text-xs text-muted">{it.place}</span>
               </Link>
             </li>

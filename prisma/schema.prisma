@@ -10,7 +10,10 @@ datasource db {
 enum UserRole {
   USER
   OWNER
+  // ADMIN is the Super Admin (kept under this name so existing admins keep working).
   ADMIN
+  SECONDARY_ADMIN
+  MANAGER
   SALES_MANAGER
   SALES_EXECUTIVE
   SUPPORT
@@ -76,6 +79,8 @@ enum SubscriptionStatus {
 enum PaymentKind {
   SUBSCRIPTION
   COMMISSION
+  // Rent a customer paid to the property owner (tracked for the owner earnings / dues view).
+  RENT
   OTHER
 }
 
@@ -172,6 +177,8 @@ model Property {
   totalBeds          Int?
   // Beds still free (paid plan occupancy). Occupied = totalBeds - availableBeds.
   availableBeds      Int?
+  // Rooms still empty (PG / multi-room listings).
+  availableRooms     Int?
   occupancyUpdatedAt DateTime?
   // "import" for bulk-imported PGs.
   source             String?
@@ -364,4 +371,32 @@ model SiteSetting {
   freeOwnerLeadDetails    Boolean @default(true)
   // Who can update rooms filled / vacant on paid listings.
   ownerCanUpdateOccupancy Boolean @default(true)
+}
+
+/**
+ * A staff action that needs the Super Admin's OK first: a Manager approving or rejecting a
+ * listing, or a Secondary Admin deleting one. Kept without a relation to Property so the record
+ * survives when the listing is deleted.
+ */
+model ApprovalRequest {
+  id              String    @id @default(cuid())
+  // APPROVE_LISTING | REJECT_LISTING | DELETE_LISTING
+  action          String
+  propertyId      String
+  propertyTitle   String
+  // Rejection reason the owner will see (REJECT_LISTING only).
+  reason          String?
+  // PENDING | APPROVED | DECLINED
+  status          String    @default("PENDING")
+  requestedById   String
+  requestedByName String?
+  requestedByRole String?
+  decidedById     String?
+  decidedByName   String?
+  decisionNote    String?
+  decidedAt       DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([status, createdAt])
+  @@index([propertyId])
 }

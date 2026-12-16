@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { jsonError, jsonOk, parseBody } from "@/lib/api";
 import { refreshSiteListings } from "@/lib/listed-properties";
 import { appUrl, notifySalesTeam } from "@/lib/brevo";
-import { BEDS_PER_ROOM, SHARING_LABELS } from "@/data/categories";
+import { SHARING_LABELS } from "@/data/categories";
 import { getSettings } from "@/lib/settings";
 import { isPlanActive } from "@/lib/plans";
 import { logActivity } from "@/lib/activity";
@@ -36,6 +36,8 @@ const editSchema = z.object({
   title: z.string().trim().min(3, "Enter the property name").max(120),
   description: z.string().trim().max(3000).optional().default(""),
   price: count,
+  totalRooms: count,
+  totalBeds: count,
   roomTypes: z
     .array(z.object({ sharing: z.enum(SHARING), rooms: count, price: count }))
     .max(SHARING.length)
@@ -78,7 +80,7 @@ export async function PUT(request, { params }) {
   const f = parsed.data;
   const isPg = listing.category === "PG";
 
-  const photos = isPg ? f.photos : { building: f.photos.building, rooms: [], common: [] };
+  const photos = { building: [...f.photos.building, ...f.photos.rooms, ...f.photos.common].slice(0, 10), rooms: [], common: [] };
   const images = [...photos.building, ...photos.rooms, ...photos.common];
   if (!images.length) return jsonError("Add at least one photo");
 
@@ -100,24 +102,25 @@ export async function PUT(request, { params }) {
   };
 
   if (isPg) {
-    if (!f.roomTypes.length) return jsonError("Add at least one type of bed");
-    if (f.roomTypes.some((t) => !t.rooms || !t.price)) {
-      return jsonError("Enter the number of rooms and rent for each type of bed");
+    if (!f.totalRooms) return jsonError("Enter the total number of rooms");
+    if (!f.totalBeds) return jsonError("Enter the total number of beds");
+    if (!f.roomTypes.length || f.roomTypes.some((t) => !t.price)) {
+      return jsonError("Enter the rent for at least one sharing type (single, double or triple)");
     }
     const ordered = SHARING.flatMap((s) => f.roomTypes.filter((t) => t.sharing === s));
-    const roomOptions = ordered.map((t, i) => ({
+    const roomOptions = ordered.map((t) => ({
       name: SHARING_LABELS[t.sharing],
       sharing: t.sharing,
-      rooms: t.rooms,
-      beds: t.rooms * BEDS_PER_ROOM[t.sharing],
+      rooms: null,
+      beds: null,
       price: t.price,
-      image: photos.rooms[i] || photos.rooms[0] || images[0],
+      image: images[0],
       furniture: [],
     }));
     data.roomOptions = roomOptions;
     data.sharing = roomOptions.map((r) => r.sharing);
-    data.totalRooms = roomOptions.reduce((n, r) => n + r.rooms, 0);
-    data.totalBeds = roomOptions.reduce((n, r) => n + r.beds, 0);
+    data.totalRooms = f.totalRooms;
+    data.totalBeds = f.totalBeds;
     data.price = Math.min(...roomOptions.map((r) => r.price));
     data.highlights = [
       `${data.totalRooms} rooms · ${data.totalBeds} beds`,

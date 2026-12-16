@@ -16,6 +16,7 @@ export const OWNER_FIELDS = {
   totalRooms: true,
   totalBeds: true,
   availableBeds: true,
+  availableRooms: true,
   occupancyUpdatedAt: true,
   planExpiresAt: true,
   planRequestedAt: true,
@@ -25,7 +26,7 @@ export const OWNER_FIELDS = {
   updatedAt: true,
 };
 
-/** Occupancy is a paid-plan feature: it is only sent to the owner while the plan is active. */
+/** Owners always see their own rooms and beds (total, filled, vacant); only editing them is a paid-plan feature. */
 export function ownerView(listing) {
   const { _count, ...rest } = listing;
   const paid = isPlanActive(listing);
@@ -33,7 +34,8 @@ export function ownerView(listing) {
     ...rest,
     planActive: paid,
     leadCount: _count?.inquiries ?? 0,
-    availableBeds: paid ? listing.availableBeds : null,
-    occupancyUpdatedAt: paid ? listing.occupancyUpdatedAt : null,
+    availableBeds: listing.availableBeds,
+    availableRooms: listing.availableRooms,
+    occupancyUpdatedAt: listing.occupancyUpdatedAt,
   };
 }

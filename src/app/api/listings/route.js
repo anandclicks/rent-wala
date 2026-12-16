@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { jsonError, jsonOk, parseBody } from "@/lib/api";
 import { slugify } from "@/lib/property-utils";
-import { BEDS_PER_ROOM, SHARING_LABELS, getCategory, listingFieldsForKey } from "@/data/categories";
+import { SHARING_LABELS, getCategory, listingFieldsForKey } from "@/data/categories";
 import { refreshSiteListings } from "@/lib/listed-properties";
 import { appUrl, notifySalesTeam } from "@/lib/brevo";
 import { expireLapsedPlans } from "@/lib/plans";
@@ -34,6 +34,8 @@ const listingSchema = z.object({
   pincode: z.string().regex(/^\d{6}$/, "Enter a valid 6-digit pincode"),
   pgFor: text(40),
   ownerTotalPgs: count,
+  totalRooms: count,
+  totalBeds: count,
   roomTypes: z
     .array(z.object({ sharing: z.enum(SHARING), rooms: count, price: count }))
     .max(SHARING.length)
@@ -108,30 +110,30 @@ export async function POST(request) {
   let totalBeds = null;
   let price = f.price;
   const highlights = [];
-  const photos = isPg ? f.photos : { building: f.photos.building, rooms: [], common: [] };
+  // One photo list for every type: PG photos are stored in the same single list.
+  const photos = { building: [...f.photos.building, ...f.photos.rooms, ...f.photos.common].slice(0, 10), rooms: [], common: [] };
   const images = [...photos.building, ...photos.rooms, ...photos.common];
 
   if (isPg) {
     if (!PG_FOR[f.pgFor]) return jsonError("Select who the PG is for");
-    if (!f.roomTypes.length) return jsonError("Add at least one type of bed");
-    if (f.roomTypes.some((t) => !t.rooms || !t.price)) {
-      return jsonError("Enter the number of rooms and rent for each type of bed");
+    if (!f.totalRooms) return jsonError("Enter the total number of rooms");
+    if (!f.totalBeds) return jsonError("Enter the total number of beds");
+    if (!f.roomTypes.length || f.roomTypes.some((t) => !t.price)) {
+      return jsonError("Enter the rent for at least one sharing type (single, double or triple)");
     }
-    if (!photos.building.length || !photos.rooms.length) {
-      return jsonError("Add at least one photo of the PG building and one of a room");
-    }
+    if (!images.length) return jsonError("Add at least one photo of the PG");
     const ordered = SHARING.flatMap((s) => f.roomTypes.filter((t) => t.sharing === s));
-    roomOptions = ordered.map((t, i) => ({
+    roomOptions = ordered.map((t) => ({
       name: SHARING_LABELS[t.sharing],
       sharing: t.sharing,
-      rooms: t.rooms,
-      beds: t.rooms * BEDS_PER_ROOM[t.sharing],
+      rooms: null,
+      beds: null,
       price: t.price,
-      image: photos.rooms[i] || photos.rooms[0],
+      image: images[0],
       furniture: [],
     }));
-    totalRooms = roomOptions.reduce((n, r) => n + r.rooms, 0);
-    totalBeds = roomOptions.reduce((n, r) => n + r.beds, 0);
+    totalRooms = f.totalRooms;
+    totalBeds = f.totalBeds;
     price = Math.min(...roomOptions.map((r) => r.price));
     highlights.push(`${totalRooms} rooms · ${totalBeds} beds`);
   } else {
@@ -221,7 +223,7 @@ export async function POST(request) {
       ["Address", `${f.address}, ${f.locality}, ${f.city} - ${f.pincode}`],
       ["Total PGs owner runs", f.ownerTotalPgs],
       ["Rooms / beds", totalRooms ? `${totalRooms} rooms · ${totalBeds} beds` : ""],
-      ["Beds", roomOptions?.map((r) => `${r.name}: ${r.rooms} rooms @ ${rupees(r.price)}`).join(", ")],
+      ["Rent per bed", roomOptions?.map((r) => `${r.name}: ${rupees(r.price)}`).join(", ")],
       ["Price", rupees(price)],
       ["Amenities", f.amenities.join(", ")],
       ["Photos", images.length],

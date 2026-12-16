@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Check, Loader2, Search, X } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { api, formatDate, rupees } from "@/lib/client-api";
+import { can, isSuperAdmin } from "@/lib/roles";
 import { confirmAction } from "@/components/ConfirmDialog";
 
 const FILTERS = [
@@ -39,7 +40,13 @@ function statusChip(p) {
 
 function ListingsInner() {
   const { user } = useAuth();
-  const isAdmin = user?.role === "ADMIN";
+  const role = user?.role;
+  const isAdmin = isSuperAdmin(role);
+  // Super and Secondary Admin act at once; a Manager's approve / reject goes to the Super Admin.
+  const canReview = isAdmin || can(role, "listings:review") || can(role, "listings:review_request");
+  const asRequest = !isAdmin && !can(role, "listings:review") && can(role, "listings:review_request");
+  const canDelete = isAdmin || can(role, "listings:delete_request");
+  const canAdd = can(role, "listings:add");
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -48,6 +55,7 @@ function ListingsInner() {
   const [properties, setProperties] = useState(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   const load = useCallback(() => {
     const qs = new URLSearchParams({ status, ...(params.get("q") ? { q: params.get("q") } : {}) });
@@ -68,8 +76,10 @@ function ListingsInner() {
   const run = async (id, fn) => {
     setBusy(id);
     setError("");
+    setNotice("");
     try {
-      await fn();
+      const res = await fn();
+      if (res?.pending) setNotice(res.message || "Sent to the Super Admin for approval.");
       load();
     } catch (err) {
       setError(err.message);
@@ -80,16 +90,20 @@ function ListingsInner() {
 
   const approve = async (p) => {
     const ok = await confirmAction({
-      title: "Approve and put live?",
-      message: `"${p.title}" goes live on the site now${p.ownerEmail ? " and the owner gets an email" : ""}.`,
-      confirmLabel: "Approve",
+      title: asRequest ? "Ask the Super Admin to approve?" : "Approve and put live?",
+      message: asRequest
+        ? `"${p.title}" goes live only after the Super Admin confirms your request.`
+        : `"${p.title}" goes live on the site now${p.ownerEmail ? " and the owner gets an email" : ""}.`,
+      confirmLabel: asRequest ? "Send request" : "Approve",
     });
     if (ok) run(p.id, () => api(`/api/admin/properties/${p.id}/review`, { method: "POST", body: { action: "approve" } }));
   };
   const reject = async (p) => {
     const v = await confirmAction({
-      title: "Reject this listing?",
-      message: `"${p.title}" stays off the site. The owner sees your reason and can edit and send it again.`,
+      title: asRequest ? "Ask the Super Admin to reject?" : "Reject this listing?",
+      message: asRequest
+        ? `"${p.title}" is rejected only after the Super Admin confirms your request.`
+        : `"${p.title}" stays off the site. The owner sees your reason and can edit and send it again.`,
       fields: [{ name: "reason", label: "Reason for the owner", type: "textarea", required: true, defaultValue: p.rejectionReason || "", placeholder: "e.g. Photos are blurry, please add clear room photos" }],
       confirmLabel: "Reject",
       tone: "danger",
@@ -107,9 +121,11 @@ function ListingsInner() {
   };
   const remove = async (p) => {
     const ok = await confirmAction({
-      title: "Delete this listing for good?",
-      message: `"${p.title}" and its leads, visits and bookings are deleted. This cannot be undone.`,
-      confirmLabel: "Delete for good",
+      title: isAdmin ? "Delete this listing for good?" : "Ask the Super Admin to delete?",
+      message: isAdmin
+        ? `"${p.title}" and its leads, visits and bookings are deleted. This cannot be undone.`
+        : `"${p.title}" is deleted only after the Super Admin confirms your request.`,
+      confirmLabel: isAdmin ? "Delete for good" : "Send request",
       tone: "danger",
     });
     if (ok) run(p.id, () => api(`/api/admin/properties/${p.id}`, { method: "DELETE" }));
@@ -119,7 +135,7 @@ function ListingsInner() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-bold text-ink">Listings</h1>
-        {isAdmin && (
+        {canAdd && (
           <Link href="/admin/properties/new" className="btn btn-primary">
             + Add Listing
           </Link>
@@ -145,6 +161,7 @@ function ListingsInner() {
       </div>
 
       {error && <p className="mt-4 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
+      {notice && <p className="mt-4 rounded-lg bg-success/10 px-3 py-2 text-sm font-medium text-success">{notice}</p>}
 
       {properties === null ? (
         <p className="mt-8 text-muted">Loading...</p>
@@ -187,14 +204,14 @@ function ListingsInner() {
 
                   <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-semibold">
                     {busy === p.id && <Loader2 className="h-4 w-4 animate-spin text-brand" />}
-                    {isAdmin && p.status !== "PUBLISHED" && (
+                    {canReview && p.status !== "PUBLISHED" && (
                       <button type="button" disabled={!!busy} onClick={() => approve(p)} className="inline-flex items-center gap-1 text-success">
-                        <Check className="h-4 w-4" /> {waiting ? "Approve" : "Publish"}
+                        <Check className="h-4 w-4" /> {asRequest ? "Request approval" : waiting ? "Approve" : "Publish"}
                       </button>
                     )}
-                    {isAdmin && p.ownerName && p.status !== "REJECTED" && (
+                    {canReview && p.ownerName && p.status !== "REJECTED" && (
                       <button type="button" disabled={!!busy} onClick={() => reject(p)} className="inline-flex items-center gap-1 text-danger">
-                        <X className="h-4 w-4" /> Reject
+                        <X className="h-4 w-4" /> {asRequest ? "Request reject" : "Reject"}
                       </button>
                     )}
                     {p.status === "PUBLISHED" && (
@@ -207,9 +224,9 @@ function ListingsInner() {
                         Unpublish
                       </button>
                     )}
-                    {isAdmin && (
+                    {canDelete && (
                       <button type="button" disabled={!!busy} onClick={() => remove(p)} className="text-danger">
-                        Delete
+                        {isAdmin ? "Delete" : "Request delete"}
                       </button>
                     )}
                   </div>

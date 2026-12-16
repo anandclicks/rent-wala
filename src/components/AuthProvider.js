@@ -1,11 +1,14 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import AuthModal from "@/components/AuthModal";
+import { isStaff } from "@/lib/roles";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const router = useRouter();
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -28,10 +31,15 @@ export function AuthProvider({ children }) {
 
   const closeAuth = useCallback(() => setModalOpen(false), []);
 
-  const login = useCallback((profile) => {
-    setUser(profile);
-    setModalOpen(false);
-  }, []);
+  const login = useCallback(
+    (profile) => {
+      setUser(profile);
+      setModalOpen(false);
+      // Team members land straight in their panel, not on the public site.
+      if (isStaff(profile?.role)) router.push(profile?.isMainAdmin ? "/admin/main" : "/admin");
+    },
+    [router]
+  );
 
   const logout = useCallback(async () => {
     await fetch("/api/auth/logout", { method: "POST" });

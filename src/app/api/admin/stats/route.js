@@ -35,6 +35,9 @@ export async function GET() {
     revenueAll,
     revenueMonth,
     commissionAll,
+    pendingApprovals,
+    inventoryRows,
+    bookingRows,
   ] = await Promise.all([
     prisma.property.groupBy({ by: ["status"], where: { ownerId: { not: null } }, _count: true }),
     prisma.user.count({ where: { role: "OWNER" } }),
@@ -46,14 +49,49 @@ export async function GET() {
     prisma.property.count({ where: { plan: "PAID_REQUESTED" } }),
     prisma.visit.count({ where: { ...visitScope, status: "SCHEDULED", scheduledAt: { gte: today } } }),
     prisma.booking.count({ where: { status: { not: "CANCELLED" } } }),
-    prisma.payment.aggregate({ _sum: { amount: true } }),
-    prisma.payment.aggregate({ where: { receivedAt: { gte: monthStart } }, _sum: { amount: true } }),
+    prisma.payment.aggregate({ where: { kind: { not: "RENT" } }, _sum: { amount: true } }),
+    prisma.payment.aggregate({ where: { kind: { not: "RENT" }, receivedAt: { gte: monthStart } }, _sum: { amount: true } }),
     prisma.payment.aggregate({ where: { kind: "COMMISSION" }, _sum: { amount: true } }),
+    can(staff.role, "approvals:decide") ? prisma.approvalRequest.count({ where: { status: "PENDING" } }) : 0,
+    can(staff.role, "inventory:edit")
+      ? prisma.property.findMany({
+          where: { status: "PUBLISHED", OR: [{ totalBeds: { not: null } }, { totalRooms: { not: null } }] },
+          select: { totalRooms: true, totalBeds: true, availableRooms: true, availableBeds: true },
+        })
+      : [],
+    can(staff.role, "earnings:view")
+      ? prisma.booking.findMany({
+          where: { status: { not: "CANCELLED" } },
+          select: { amount: true, payments: { where: { kind: "RENT" }, select: { amount: true } } },
+        })
+      : [],
   ]);
 
   const listings = Object.fromEntries(listingsByStatus.map((r) => [r.status, r._count]));
   const leads = Object.fromEntries(leadsByStatus.map((r) => [r.status, r._count]));
   const showMoney = can(staff.role, "subscriptions:edit");
+  const inv = can(staff.role, "inventory:edit")
+    ? inventoryRows.reduce(
+        (t, r) => ({
+          totalRooms: t.totalRooms + (r.totalRooms || 0),
+          vacantRooms: t.vacantRooms + (r.availableRooms || 0),
+          occupiedRooms: t.occupiedRooms + (r.availableRooms != null ? Math.max(0, (r.totalRooms || 0) - r.availableRooms) : 0),
+          totalBeds: t.totalBeds + (r.totalBeds || 0),
+          vacantBeds: t.vacantBeds + (r.availableBeds || 0),
+          occupiedBeds: t.occupiedBeds + (r.availableBeds != null ? Math.max(0, (r.totalBeds || 0) - r.availableBeds) : 0),
+        }),
+        { totalRooms: 0, vacantRooms: 0, occupiedRooms: 0, totalBeds: 0, vacantBeds: 0, occupiedBeds: 0 }
+      )
+    : null;
+  const earn = can(staff.role, "earnings:view")
+    ? bookingRows.reduce(
+        (t, b) => {
+          const got = b.payments.reduce((n, p) => n + p.amount, 0);
+          return { booked: t.booked + b.amount, received: t.received + got, due: t.due + Math.max(0, b.amount - got) };
+        },
+        { booked: 0, received: 0, due: 0 }
+      )
+    : null;
 
   return jsonOk({
     stats: {
@@ -74,6 +112,9 @@ export async function GET() {
       },
       upcomingVisits,
       bookings,
+      pendingApprovals,
+      inventory: inv,
+      ownerEarnings: earn,
       revenue: showMoney
         ? { total: sum(revenueAll), thisMonth: sum(revenueMonth), commission: sum(commissionAll) }
         : null,

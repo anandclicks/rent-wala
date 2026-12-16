@@ -7,6 +7,7 @@ import {
   BedDouble,
   CircleAlert,
   Clock,
+  ExternalLink,
   Eye,
   EyeOff,
   Inbox,
@@ -46,6 +47,7 @@ export default function OwnerDashboard() {
   const [me, setMe] = useState(null);
   const [listings, setListings] = useState(null);
   const [leads, setLeads] = useState(null);
+  const [money, setMoney] = useState({ totals: { bookings: 0, pendingBookings: 0, booked: 0, received: 0, due: 0 }, byProperty: {} });
   const [tab, setTab] = useState("properties");
   const [error, setError] = useState("");
 
@@ -62,7 +64,9 @@ export default function OwnerDashboard() {
           return Promise.all([
             api("/api/listings").catch(() => ({ listings: [] })),
             api("/api/owner/leads").catch(() => ({ leads: [] })),
-          ]).then(([l, ld]) => {
+            api("/api/owner/earnings").catch(() => null),
+          ]).then(([l, ld, em]) => {
+            if (em?.totals) setMoney(em);
             setListings(l.listings || []);
             setLeads(ld.leads || []);
           });
@@ -115,6 +119,12 @@ export default function OwnerDashboard() {
     );
   }
 
+  const t = money.totals;
+  const sum = (key) => listings.reduce((n, l) => n + (l[key] || 0), 0);
+  const known = listings.filter((l) => l.availableBeds != null);
+  const totalBeds = sum("totalBeds");
+  const vacantBeds = known.reduce((n, l) => n + l.availableBeds, 0);
+  const filledBeds = known.reduce((n, l) => n + ((l.totalBeds || 0) - l.availableBeds), 0);
   const live = listings.filter((l) => l.status === "PUBLISHED").length;
   const waiting = listings.filter((l) => ["PENDING", "DRAFT"].includes(l.status)).length;
   const paid = listings.filter((l) => l.planActive).length;
@@ -126,7 +136,10 @@ export default function OwnerDashboard() {
           <p className="text-xs font-bold uppercase tracking-wider text-brand">Owner dashboard</p>
           <h1 className="text-2xl font-bold text-ink">Hello, {me.name || "owner"}</h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Link href="/" target="_blank" rel="noopener" className="btn btn-outline btn-sm">
+            <ExternalLink className="h-4 w-4" /> Open website
+          </Link>
           <Link href="/list-your-property" className="btn btn-primary btn-sm">
             <Plus className="h-4 w-4" /> List a property
           </Link>
@@ -146,6 +159,36 @@ export default function OwnerDashboard() {
           <div key={label} className="card p-4">
             <p className="text-2xl font-extrabold text-ink">{value}</p>
             <p className="text-xs text-muted">{label}</p>
+          </div>
+        ))}
+      </div>
+
+      {totalBeds > 0 && (
+        <div className="grid grid-cols-3 gap-3">
+          {[
+            ["Total beds", totalBeds, "text-ink"],
+            ["Beds filled", known.length ? filledBeds : "—", "text-success"],
+            ["Beds vacant", known.length ? vacantBeds : "—", "text-brand"],
+          ].map(([label, value, tone]) => (
+            <div key={label} className="card p-4">
+              <p className={`text-xl font-extrabold sm:text-2xl ${tone}`}>{value}</p>
+              <p className="text-xs text-muted">{label}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          ["Bookings", t.bookings, "text-ink", `${t.pendingBookings} pending`],
+          ["Total booked", rupees(t.booked), "text-ink", ""],
+          ["Funds received", rupees(t.received), "text-success", ""],
+          ["Due from customers", rupees(t.due), t.due > 0 ? "text-danger" : "text-ink", ""],
+        ].map(([label, value, tone, sub]) => (
+          <div key={label} className="card p-4">
+            <p className={`text-xl font-extrabold sm:text-2xl ${tone}`}>{value}</p>
+            <p className="text-xs text-muted">{label}</p>
+            {sub && <p className="mt-0.5 text-[11px] font-semibold text-brand">{sub}</p>}
           </div>
         ))}
       </div>
@@ -173,7 +216,7 @@ export default function OwnerDashboard() {
             </div>
           )}
           {listings.map((l) => (
-            <ListingCard key={l.id} listing={l} onAction={act} onDelete={remove} onReload={load} />
+            <ListingCard key={l.id} listing={l} money={money.byProperty[l.id]} onAction={act} onDelete={remove} onReload={load} />
           ))}
           {paid === 0 && listings.length > 0 && (
             <p className="text-center text-xs text-muted">
@@ -188,7 +231,7 @@ export default function OwnerDashboard() {
   );
 }
 
-function ListingCard({ listing: l, onAction, onDelete, onReload }) {
+function ListingCard({ listing: l, money, onAction, onDelete, onReload }) {
   const status = STATUS[l.status] || { label: l.status, className: "bg-surface text-muted" };
   const image = l.images?.[0] || "/logo-brand-v3.png";
 
@@ -290,8 +333,61 @@ function ListingCard({ listing: l, onAction, onDelete, onReload }) {
         </div>
       </div>
 
+      <Money money={money} />
+
       {(l.totalBeds || l.category === "PG") && <Occupancy listing={l} onAction={onAction} onReload={onReload} />}
     </section>
+  );
+}
+
+/** Bookings and money for this one property: booked, pending, received and due. */
+function Money({ money }) {
+  const [open, setOpen] = useState(false);
+  const m = money || { bookings: 0, pendingBookings: 0, booked: 0, received: 0, due: 0, list: [] };
+  return (
+    <div className="border-t border-line px-4 py-3">
+      <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
+        <div>
+          <p className="text-lg font-extrabold text-ink">{m.bookings}</p>
+          <p className="text-[11px] text-muted">Bookings{m.pendingBookings ? ` (${m.pendingBookings} pending)` : ""}</p>
+        </div>
+        <div>
+          <p className="text-lg font-extrabold text-ink">{rupees(m.booked)}</p>
+          <p className="text-[11px] text-muted">Booked</p>
+        </div>
+        <div>
+          <p className="text-lg font-extrabold text-success">{rupees(m.received)}</p>
+          <p className="text-[11px] text-muted">Received</p>
+        </div>
+        <div>
+          <p className={`text-lg font-extrabold ${m.due > 0 ? "text-danger" : "text-ink"}`}>{rupees(m.due)}</p>
+          <p className="text-[11px] text-muted">Due</p>
+        </div>
+      </div>
+      {m.list.length > 0 && (
+        <>
+          <button type="button" onClick={() => setOpen((v) => !v)} className="link mt-2 text-xs font-semibold">
+            {open ? "Hide" : "Show"} booking details
+          </button>
+          {open && (
+            <div className="mt-2 divide-y divide-line rounded-lg border border-line text-sm">
+              {m.list.map((b) => (
+                <div key={b.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2">
+                  <span className="min-w-0 font-medium text-ink">
+                    {b.customerName}
+                    <span className="ml-2 text-xs font-normal text-muted">{formatDate(b.createdAt)}</span>
+                  </span>
+                  <span className="text-xs text-muted">
+                    {rupees(b.amount)} · got <span className="font-semibold text-success">{rupees(b.received)}</span> · due{" "}
+                    <span className={b.due > 0 ? "font-semibold text-danger" : ""}>{rupees(b.due)}</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -300,23 +396,12 @@ function Occupancy({ listing: l, onAction, onReload }) {
   const [vacant, setVacant] = useState(l.availableBeds ?? "");
   const [saving, setSaving] = useState(false);
 
-  if (!l.planActive) {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface px-4 py-3">
-        <p className="flex items-center gap-2 text-sm text-muted">
-          <LockKeyhole className="h-4 w-4" />
-          <span>
-            <span className="font-semibold text-ink">Beds filled / vacant</span> is part of the paid plan.
-          </span>
-        </p>
-        <PaidPlanOffer listing={l} onChange={onReload} compact />
-      </div>
-    );
-  }
-
   const total = l.totalBeds || 0;
   const free = l.availableBeds;
   const occupied = free == null ? null : total - free;
+  const rooms = l.totalRooms || 0;
+  const freeRooms = l.availableRooms;
+  const occupiedRooms = freeRooms == null ? null : rooms - freeRooms;
   const save = async (e) => {
     e.preventDefault();
     setSaving(true);
@@ -326,21 +411,37 @@ function Occupancy({ listing: l, onAction, onReload }) {
 
   return (
     <form onSubmit={save} className="grid gap-3 border-t border-line bg-surface px-4 py-3 sm:grid-cols-[1fr_auto] sm:items-end">
-      <div className="grid grid-cols-3 gap-3 text-center">
+      <div className={`grid gap-3 text-center ${rooms ? "grid-cols-3 sm:grid-cols-6" : "grid-cols-3"}`}>
+        {rooms > 0 && (
+          <>
+            <div>
+              <p className="text-xl font-extrabold text-ink">{rooms}</p>
+              <p className="text-[11px] text-muted">Total rooms</p>
+            </div>
+            <div>
+              <p className="text-xl font-extrabold text-success">{occupiedRooms ?? "—"}</p>
+              <p className="text-[11px] text-muted">Rooms filled</p>
+            </div>
+            <div>
+              <p className="text-xl font-extrabold text-brand">{freeRooms ?? "—"}</p>
+              <p className="text-[11px] text-muted">Rooms vacant</p>
+            </div>
+          </>
+        )}
         <div>
           <p className="text-xl font-extrabold text-ink">{total || "—"}</p>
           <p className="text-[11px] text-muted">Total beds</p>
         </div>
         <div>
           <p className="text-xl font-extrabold text-success">{occupied ?? "—"}</p>
-          <p className="text-[11px] text-muted">Filled</p>
+          <p className="text-[11px] text-muted">Beds filled</p>
         </div>
         <div>
           <p className="text-xl font-extrabold text-brand">{free ?? "—"}</p>
-          <p className="text-[11px] text-muted">Vacant</p>
+          <p className="text-[11px] text-muted">Beds vacant</p>
         </div>
       </div>
-      {total > 0 && (
+      {l.planActive && total > 0 && (
         <div className="flex items-end gap-2">
           <label className="block">
             <span className="flex items-center gap-1 text-[11px] font-semibold text-muted">
@@ -361,7 +462,9 @@ function Occupancy({ listing: l, onAction, onReload }) {
           </button>
         </div>
       )}
-      {l.occupancyUpdatedAt && <p className="text-[11px] text-muted sm:col-span-2">Updated {formatDate(l.occupancyUpdatedAt, true)}</p>}
+      <p className="text-[11px] text-muted sm:col-span-2">
+        {l.occupancyUpdatedAt ? `Updated ${formatDate(l.occupancyUpdatedAt, true)}` : "Our team will update filled / vacant beds soon."}
+      </p>
     </form>
   );
 }

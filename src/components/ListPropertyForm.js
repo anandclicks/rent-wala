@@ -4,12 +4,12 @@ import { useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, BedDouble, Check, Loader2, Send } from "lucide-react";
 import data from "@/data/data.json";
 import {
-  BEDS_PER_ROOM,
   PROPERTY_CATEGORIES,
   SHARING_LABELS,
   getCategory,
   listingFieldsForKey,
 } from "@/data/categories";
+import LocalityPicker from "@/components/LocalityPicker";
 import PhotoUploader from "@/components/PhotoUploader";
 import ListingSubmitted from "@/components/ListingSubmitted";
 
@@ -54,15 +54,9 @@ export const AMENITIES = [
   "Internet/WiFi",
 ];
 
-export const PG_PHOTO_SECTIONS = [
-  { key: "building", title: "PG building / exterior", hint: "at least 1" },
-  { key: "rooms", title: "Rooms", hint: "at least 1" },
-  { key: "common", title: "Common areas", hint: "kitchen, dining, lounge, washroom" },
-];
-
-const EMPTY_ROOM_TYPES = Object.fromEntries(
-  Object.keys(SHARING_LABELS).map((k) => [k, { on: false, rooms: "", price: "" }])
-);
+/** The three sharing types an owner prices; each is optional but at least one is needed. */
+export const PG_SHARING = ["single", "double", "triple"];
+const EMPTY_PRICES = Object.fromEntries(PG_SHARING.map((k) => [k, ""]));
 
 const INITIAL = {
   categoryKey: "",
@@ -73,8 +67,9 @@ const INITIAL = {
   address: "",
   pincode: "",
   pgFor: "",
-  ownerTotalPgs: "",
-  roomTypes: EMPTY_ROOM_TYPES,
+  totalRooms: "",
+  totalBeds: "",
+  prices: EMPTY_PRICES,
   deposit: "",
   bhk: "",
   bathrooms: "",
@@ -103,22 +98,6 @@ const TOTAL_STEPS = 5;
 
 const positive = (v) => Number(v) > 0;
 
-/** Rooms, beds and starting rent across the sharing types the owner ticked. */
-function roomTotals(roomTypes) {
-  let rooms = 0;
-  let beds = 0;
-  let minPrice = 0;
-  for (const [key, t] of Object.entries(roomTypes)) {
-    if (!t.on) continue;
-    const r = Number(t.rooms) || 0;
-    rooms += r;
-    beds += r * BEDS_PER_ROOM[key];
-    const p = Number(t.price) || 0;
-    if (p > 0 && (!minPrice || p < minPrice)) minPrice = p;
-  }
-  return { rooms, beds, minPrice };
-}
-
 export default function ListPropertyForm({ user, onSubmitted }) {
   const [step, setStep] = useState(1);
   const [form, setForm] = useState(INITIAL);
@@ -132,8 +111,8 @@ export default function ListPropertyForm({ user, onSubmitted }) {
   const isLand = form.categoryKey === "lands";
   const isCommercial = fields?.category === "COMMERCIAL";
   const needsMobile = !user?.mobile;
-  const totals = roomTotals(form.roomTypes);
-  const pickedRoomTypes = Object.entries(form.roomTypes).filter(([, t]) => t.on);
+  const pickedPrices = PG_SHARING.filter((k) => positive(form.prices[k]));
+  const minPrice = pickedPrices.length ? Math.min(...pickedPrices.map((k) => Number(form.prices[k]))) : 0;
 
   const localitiesForCity = useMemo(
     () => data.localities.filter((l) => l.city === form.city),
@@ -142,11 +121,8 @@ export default function ListPropertyForm({ user, onSubmitted }) {
 
   const update = (patch) => setForm((prev) => ({ ...prev, ...patch }));
 
-  const updateRoomType = (key, patch) =>
-    setForm((prev) => ({
-      ...prev,
-      roomTypes: { ...prev.roomTypes, [key]: { ...prev.roomTypes[key], ...patch } },
-    }));
+  const updatePrice = (key, value) =>
+    setForm((prev) => ({ ...prev, prices: { ...prev.prices, [key]: value } }));
 
   const toggleAmenity = (item) =>
     setForm((prev) => ({
@@ -178,11 +154,7 @@ export default function ListPropertyForm({ user, onSubmitted }) {
         );
       case 3:
         if (isPg) {
-          return (
-            form.pgFor &&
-            pickedRoomTypes.length > 0 &&
-            pickedRoomTypes.every(([, t]) => positive(t.rooms) && positive(t.price))
-          );
+          return form.pgFor && positive(form.totalRooms) && positive(form.totalBeds) && pickedPrices.length > 0;
         }
         return (
           positive(form.price) &&
@@ -191,7 +163,6 @@ export default function ListPropertyForm({ user, onSubmitted }) {
           (isLand || form.furnishing)
         );
       case 4:
-        if (isPg) return form.photos.building.length > 0 && form.photos.rooms.length > 0;
         return form.photos.building.length > 0;
       case 5:
         return !submitting && (!needsMobile || /^[6-9]\d{9}$/.test(form.mobile));
@@ -209,9 +180,7 @@ export default function ListPropertyForm({ user, onSubmitted }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
-          roomTypes: isPg
-            ? pickedRoomTypes.map(([sharing, t]) => ({ sharing, rooms: t.rooms, price: t.price }))
-            : [],
+          roomTypes: isPg ? pickedPrices.map((sharing) => ({ sharing, price: form.prices[sharing] })) : [],
         }),
       });
       const result = await res.json().catch(() => ({}));
@@ -355,29 +324,16 @@ export default function ListPropertyForm({ user, onSubmitted }) {
                 ))}
               </select>
             </Field>
-            <Field label="Locality / Sector">
-              {localitiesForCity.length > 0 ? (
-                <select
-                  value={form.locality}
-                  onChange={(e) => update({ locality: e.target.value })}
-                  className={inputClass}
-                >
-                  <option value="">Select locality</option>
-                  {localitiesForCity.map((l) => (
-                    <option key={l.name} value={l.name}>
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  type="text"
-                  value={form.locality}
-                  onChange={(e) => update({ locality: e.target.value })}
-                  placeholder="Enter locality or sector"
-                  className={inputClass}
-                />
-              )}
+            <Field label="Locality / Sector / Landmark">
+              <LocalityPicker
+                city={form.city}
+                value={form.locality}
+                localities={localitiesForCity}
+                inputClass={inputClass}
+                onChange={(locality, extra) =>
+                  update({ locality, ...(extra?.pincode && !form.pincode ? { pincode: extra.pincode } : {}) })
+                }
+              />
             </Field>
             <Field label="Full address" className="sm:col-span-2">
               <textarea
@@ -403,7 +359,7 @@ export default function ListPropertyForm({ user, onSubmitted }) {
 
         {step === 3 && isPg && (
           <div className="space-y-6">
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-3">
               <Field label="PG for">
                 <select
                   value={form.pgFor}
@@ -416,82 +372,47 @@ export default function ListPropertyForm({ user, onSubmitted }) {
                   ))}
                 </select>
               </Field>
-              <Field label="Total PGs you run (all locations)">
+              <Field label="Total number of rooms">
                 <input
                   type="number"
                   min="1"
-                  value={form.ownerTotalPgs}
-                  onChange={(e) => update({ ownerTotalPgs: e.target.value })}
-                  placeholder="e.g. 10 (optional)"
+                  value={form.totalRooms}
+                  onChange={(e) => update({ totalRooms: e.target.value })}
+                  placeholder="e.g. 12"
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Total number of beds">
+                <input
+                  type="number"
+                  min="1"
+                  value={form.totalBeds}
+                  onChange={(e) => update({ totalBeds: e.target.value })}
+                  placeholder="e.g. 30"
                   className={inputClass}
                 />
               </Field>
             </div>
 
             <div>
-              <p className="label">Types of beds — tick each one this PG has</p>
-              <div className="mt-2 space-y-2">
-                {Object.entries(SHARING_LABELS).map(([key, label]) => {
-                  const t = form.roomTypes[key];
-                  return (
-                    <div
-                      key={key}
-                      className={`rounded-xl border p-3 transition ${
-                        t.on ? "border-brand bg-brand-soft/60" : "border-line"
-                      }`}
-                    >
-                      <label className="flex cursor-pointer items-center gap-3">
-                        <input
-                          type="checkbox"
-                          checked={t.on}
-                          onChange={(e) => updateRoomType(key, { on: e.target.checked })}
-                          className="h-4 w-4 accent-[var(--brand)]"
-                        />
-                        <span className="text-sm font-semibold text-ink">{label}</span>
-                        <span className="text-xs text-muted">
-                          {BEDS_PER_ROOM[key]} bed{BEDS_PER_ROOM[key] > 1 ? "s" : ""} per room
-                        </span>
-                      </label>
-                      {t.on && (
-                        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                          <Field label="No. of rooms">
-                            <input
-                              type="number"
-                              min="1"
-                              value={t.rooms}
-                              onChange={(e) => updateRoomType(key, { rooms: e.target.value })}
-                              placeholder="e.g. 5"
-                              className={inputClass}
-                            />
-                          </Field>
-                          <Field label="Rent / bed (₹)">
-                            <input
-                              type="number"
-                              min="0"
-                              value={t.price}
-                              onChange={(e) => updateRoomType(key, { price: e.target.value })}
-                              placeholder="e.g. 8000"
-                              className={inputClass}
-                            />
-                          </Field>
-                          <div className="col-span-2 self-end pb-2 text-xs text-muted sm:col-span-1">
-                            Beds: <span className="font-bold text-ink">{(Number(t.rooms) || 0) * BEDS_PER_ROOM[key]}</span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+              <p className="label">Rent per bed (₹ / month) — fill the sharing types you have</p>
+              <div className="mt-2 grid gap-4 sm:grid-cols-3">
+                {PG_SHARING.map((key) => (
+                  <Field key={key} label={SHARING_LABELS[key]}>
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.prices[key]}
+                      onChange={(e) => updatePrice(key, e.target.value)}
+                      placeholder="e.g. 8000"
+                      className={inputClass}
+                    />
+                  </Field>
+                ))}
               </div>
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              <Stat label="Total rooms" value={totals.rooms} />
-              <Stat label="Total beds" value={totals.beds} />
-              <Stat
-                label="Starting rent"
-                value={totals.minPrice ? `₹ ${totals.minPrice.toLocaleString("en-IN")}` : "—"}
-              />
+              {pickedPrices.length === 0 && (
+                <p className="mt-2 text-xs text-muted">Enter the rent for at least one sharing type.</p>
+              )}
             </div>
 
             <Field label="Security deposit (₹, optional)">
@@ -681,26 +602,12 @@ export default function ListPropertyForm({ user, onSubmitted }) {
                 Upload <span className="font-semibold text-ink">real photos</span> of the property — listings
                 with genuine photos get far more enquiries.
               </p>
-              {isPg ? (
-                PG_PHOTO_SECTIONS.map((sec) => (
-                  <PhotoUploader
-                    key={sec.key}
-                    title={sec.title}
-                    hint={sec.hint}
-                    max={sec.key === "rooms" ? 10 : 6}
-                    showCover={false}
-                    value={form.photos[sec.key]}
-                    onChange={(urls) => setPhotos(sec.key, urls)}
-                  />
-                ))
-              ) : (
-                <PhotoUploader
-                  title="Property photos"
-                  hint="at least 1 · first photo is the cover"
-                  value={form.photos.building}
-                  onChange={(urls) => setPhotos("building", urls)}
-                />
-              )}
+              <PhotoUploader
+                title={isPg ? "PG photos" : "Property photos"}
+                hint="at least 1 · first photo is the cover"
+                value={form.photos.building}
+                onChange={(urls) => setPhotos("building", urls)}
+              />
             </div>
           </div>
         )}
@@ -716,20 +623,17 @@ export default function ListPropertyForm({ user, onSubmitted }) {
                 ...(isPg
                   ? [
                       ["PG for", form.pgFor],
+                      ["Rooms / beds", `${form.totalRooms} rooms · ${form.totalBeds} beds`],
                       [
-                        "Beds",
-                        pickedRoomTypes
-                          .map(([k, t]) => `${SHARING_LABELS[k]}: ${t.rooms} rooms @ ₹${Number(t.price).toLocaleString("en-IN")}`)
+                        "Rent per bed",
+                        pickedPrices
+                          .map((k) => `${SHARING_LABELS[k]}: ₹${Number(form.prices[k]).toLocaleString("en-IN")}`)
                           .join(" · "),
                       ],
-                      ["Totals", `${totals.rooms} rooms · ${totals.beds} beds`],
                     ]
                   : [["Price", form.price ? `₹ ${Number(form.price).toLocaleString("en-IN")}` : ""]]),
                 ["Amenities", form.amenities.join(", ")],
-                [
-                  "Photos",
-                  `${form.photos.building.length + form.photos.rooms.length + form.photos.common.length}`,
-                ],
+                ["Photos", `${form.photos.building.length}`],
               ]}
             />
 

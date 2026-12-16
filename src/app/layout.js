@@ -1,6 +1,7 @@
 import localFont from "next/font/local";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
+import SiteChrome from "@/components/SiteChrome";
 import Footer from "@/components/Footer";
 import MobileBottomNav from "@/components/layout/MobileBottomNav";
 import WhatsAppFloat from "@/components/WhatsAppFloat";
@@ -50,12 +51,16 @@ export default async function RootLayout({ children }) {
       {/* Browser extensions (e.g. ColorZilla's cz-shortcut-listen) add attributes to <body>; ignore those mismatches. */}
       <body className="flex min-h-full flex-col bg-surface font-sans text-ink" suppressHydrationWarning>
         <ListedPropertiesBridge listings={listings}>
-          <Navbar />
+          <SiteChrome>
+            <Navbar />
+          </SiteChrome>
           <main className="flex-1">{children}</main>
-          <Footer />
-          <MobileBottomNav />
-          <WhatsAppFloat number={SITE_CONFIG.whatsappNumber || ""} />
-          <StartupLocationPrompt />
+          <SiteChrome>
+            <Footer />
+            <MobileBottomNav />
+            <WhatsAppFloat number={SITE_CONFIG.whatsappNumber || ""} />
+            <StartupLocationPrompt />
+          </SiteChrome>
           <ConfirmHost />
         </ListedPropertiesBridge>
       </body>

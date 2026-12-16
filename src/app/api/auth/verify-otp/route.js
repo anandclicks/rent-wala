@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { jsonError, jsonOk, parseBody } from "@/lib/api";
 import { createSessionToken, setSessionCookie } from "@/lib/auth";
 import { normalizeEmail, verifyOtp } from "@/lib/otp";
+import { isMainAdminEmail, MAIN_ADMIN_NAME } from "@/lib/main-admin";
 
 const schema = z.object({
   email: z.string().email(),
@@ -23,6 +24,11 @@ export async function POST(request) {
   if (!verified.ok) return jsonError(verified.error, 401);
 
   let user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+  const isMain = isMainAdminEmail(normalizedEmail);
+  // The Main Admin account is created on first sign-in (the email OTP proves it is them).
+  if (isMain && !user && purpose === "login") {
+    user = await prisma.user.create({ data: { email: normalizedEmail, name: MAIN_ADMIN_NAME, role: "ADMIN" } });
+  }
 
   if (purpose === "register") {
     if (!name) return jsonError("Name is required");
@@ -34,15 +40,19 @@ export async function POST(request) {
     user = await prisma.user.create({
       data: {
         email: normalizedEmail,
-        name,
+        name: isMain ? MAIN_ADMIN_NAME : name,
         mobile,
         // The configured admin email becomes the admin when it signs up.
-        role: normalizedEmail === normalizeEmail(process.env.ADMIN_EMAIL || "") ? "ADMIN" : "USER",
+        role: isMain || normalizedEmail === normalizeEmail(process.env.ADMIN_EMAIL || "") ? "ADMIN" : "USER",
       },
     });
   }
 
   if (!user) return jsonError("User not found", 404);
+  // The Main Admin is always an active Super Admin level account named "Main Admin".
+  if (isMain && (user.role !== "ADMIN" || user.blocked || user.name !== MAIN_ADMIN_NAME)) {
+    user = await prisma.user.update({ where: { id: user.id }, data: { role: "ADMIN", blocked: false, name: MAIN_ADMIN_NAME } });
+  }
   if (user.blocked) return jsonError("This account is blocked. Please contact us.", 403);
 
   const token = await createSessionToken(user);
@@ -55,6 +65,7 @@ export async function POST(request) {
       mobile: user.mobile,
       email: user.email,
       role: user.role,
+      isMainAdmin: user.role === "ADMIN" && isMain,
     },
   });
 }

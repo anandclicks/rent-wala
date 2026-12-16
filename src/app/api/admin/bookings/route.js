@@ -23,7 +23,7 @@ export async function GET() {
   return jsonOk({
     bookings: bookings.map((b) => ({
       ...b,
-      commissionReceived: b.payments.reduce((n, p) => n + p.amount, 0),
+      commissionReceived: b.payments.filter((p) => p.kind !== "RENT").reduce((n, p) => n + p.amount, 0),
     })),
   });
 }

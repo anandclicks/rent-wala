@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import PhotoUploader from "@/components/PhotoUploader";
 import { confirmAction } from "@/components/ConfirmDialog";
-import { AMENITIES, PG_AMENITIES, PG_PHOTO_SECTIONS } from "@/components/ListPropertyForm";
+import { AMENITIES, PG_AMENITIES, PG_SHARING } from "@/components/ListPropertyForm";
 import { SHARING_LABELS } from "@/data/categories";
 import { api, useSiteSettings } from "@/lib/client-api";
 
@@ -30,16 +30,18 @@ export default function EditListingPage({ params }) {
           description: l.description,
           price: l.price,
           amenities: l.amenities || [],
-          rooms: Object.fromEntries(
-            Object.keys(SHARING_LABELS).map((s) => [
-              s,
-              { on: Boolean(byType[s]), rooms: byType[s]?.rooms ?? "", price: byType[s]?.price ?? "" },
-            ])
-          ),
+          totalRooms: l.totalRooms ?? "",
+          totalBeds: l.totalBeds ?? "",
+          prices: Object.fromEntries(PG_SHARING.map((k) => [k, byType[k]?.price ?? ""])),
+          // One photo list: older listings kept building / rooms / common separately.
           photos: {
-            building: l.photoSections?.building || [],
-            rooms: l.photoSections?.rooms || [],
-            common: l.photoSections?.common || [],
+            building: [
+              ...(l.photoSections?.building || []),
+              ...(l.photoSections?.rooms || []),
+              ...(l.photoSections?.common || []),
+            ],
+            rooms: [],
+            common: [],
           },
         });
       })
@@ -56,7 +58,7 @@ export default function EditListingPage({ params }) {
 
   const isPg = listing.category === "PG";
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
-  const setRoom = (s, k, v) => setForm((f) => ({ ...f, rooms: { ...f.rooms, [s]: { ...f.rooms[s], [k]: v } } }));
+  const setPrice = (s, v) => setForm((f) => ({ ...f, prices: { ...f.prices, [s]: v } }));
   const toggleAmenity = (a) =>
     set("amenities", form.amenities.includes(a) ? form.amenities.filter((x) => x !== a) : [...form.amenities, a]);
   const amenityChoices = [...new Set([...(isPg ? PG_AMENITIES : AMENITIES), ...form.amenities])];
@@ -87,9 +89,11 @@ export default function EditListingPage({ params }) {
           price: form.price,
           amenities: form.amenities,
           photos: form.photos,
-          roomTypes: Object.entries(form.rooms)
-            .filter(([, r]) => r.on)
-            .map(([sharing, r]) => ({ sharing, rooms: r.rooms, price: r.price })),
+          totalRooms: form.totalRooms,
+          totalBeds: form.totalBeds,
+          roomTypes: isPg
+            ? PG_SHARING.filter((k) => Number(form.prices[k]) > 0).map((sharing) => ({ sharing, price: form.prices[sharing] }))
+            : [],
         },
       });
       router.push("/owner");
@@ -137,39 +141,26 @@ export default function EditListingPage({ params }) {
         </div>
 
         {isPg && (
-          <div className="card space-y-3 p-5">
-            <p className="font-semibold text-ink">Beds and rent</p>
-            {Object.entries(SHARING_LABELS).map(([s, label]) => {
-              const r = form.rooms[s];
-              return (
-                <div key={s} className="grid items-center gap-2 sm:grid-cols-[180px_1fr_1fr]">
-                  <label className="flex items-center gap-2 text-sm font-medium text-ink">
-                    <input type="checkbox" checked={r.on} onChange={(e) => setRoom(s, "on", e.target.checked)} />
-                    {label}
-                  </label>
-                  {r.on && (
-                    <>
-                      <input
-                        className="input h-10 text-sm"
-                        type="number"
-                        min={1}
-                        placeholder="Number of rooms"
-                        value={r.rooms}
-                        onChange={(e) => setRoom(s, "rooms", e.target.value)}
-                      />
-                      <input
-                        className="input h-10 text-sm"
-                        type="number"
-                        min={1}
-                        placeholder="Rent per bed (₹/month)"
-                        value={r.price}
-                        onChange={(e) => setRoom(s, "price", e.target.value)}
-                      />
-                    </>
-                  )}
-                </div>
-              );
-            })}
+          <div className="card space-y-4 p-5">
+            <p className="font-semibold text-ink">Rooms, beds and rent</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="label">Total number of rooms</span>
+                <input className="input" type="number" min={1} required value={form.totalRooms} onChange={(e) => set("totalRooms", e.target.value)} />
+              </label>
+              <label className="block">
+                <span className="label">Total number of beds</span>
+                <input className="input" type="number" min={1} required value={form.totalBeds} onChange={(e) => set("totalBeds", e.target.value)} />
+              </label>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {PG_SHARING.map((s) => (
+                <label key={s} className="block">
+                  <span className="label">{SHARING_LABELS[s]} (₹/bed/month)</span>
+                  <input className="input" type="number" min={0} value={form.prices[s]} onChange={(e) => setPrice(s, e.target.value)} />
+                </label>
+              ))}
+            </div>
           </div>
         )}
 
@@ -190,26 +181,12 @@ export default function EditListingPage({ params }) {
         </div>
 
         <div className="card space-y-5 p-5">
-          {isPg ? (
-            PG_PHOTO_SECTIONS.map((sec) => (
-              <PhotoUploader
-                key={sec.key}
-                title={sec.title}
-                hint={sec.hint}
-                max={sec.key === "rooms" ? 10 : 6}
-                showCover={false}
-                value={form.photos[sec.key]}
-                onChange={(urls) => set("photos", { ...form.photos, [sec.key]: urls })}
-              />
-            ))
-          ) : (
-            <PhotoUploader
-              title="Property photos"
-              hint="first photo is the cover"
-              value={form.photos.building}
-              onChange={(urls) => set("photos", { ...form.photos, building: urls })}
-            />
-          )}
+          <PhotoUploader
+            title={isPg ? "PG photos" : "Property photos"}
+            hint="first photo is the cover"
+            value={form.photos.building}
+            onChange={(urls) => set("photos", { ...form.photos, building: urls })}
+          />
         </div>
 
         {goesForApproval && (

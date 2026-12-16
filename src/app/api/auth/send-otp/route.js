@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { jsonError, jsonOk, parseBody } from "@/lib/api";
 import { createAndSendOtp, normalizeEmail } from "@/lib/otp";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { isMainAdminEmail } from "@/lib/main-admin";
 
 const schema = z.object({
   email: z.string().email(),
@@ -23,15 +24,17 @@ export async function POST(request) {
   const normalizedEmail = normalizeEmail(email);
   const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
 
-  if (purpose === "login" && !existing) {
+  const isMain = isMainAdminEmail(normalizedEmail);
+  // The Main Admin account is created automatically on first sign-in.
+  if (purpose === "login" && !existing && !isMain) {
     return jsonError("No account found. Please sign up first.", 404);
   }
-  if (existing?.blocked) return jsonError("This account is blocked. Please contact us.", 403);
+  if (existing?.blocked && !isMain) return jsonError("This account is blocked. Please contact us.", 403);
   if (purpose === "register") {
     if (existing) return jsonError("Account already exists. Please sign in.", 409);
     if (!name) return jsonError("Name is required for sign up");
     if (!mobile) return jsonError("Enter a valid 10-digit mobile number");
-    if (!/^[6-9]/.test(mobile) && normalizedEmail !== normalizeEmail(process.env.ADMIN_EMAIL || "")) {
+    if (!/^[6-9]/.test(mobile) && normalizedEmail !== normalizeEmail(process.env.ADMIN_EMAIL || "") && !isMain) {
       return jsonError("Enter a valid 10-digit mobile number");
     }
     const mobileTaken = await prisma.user.findUnique({ where: { mobile }, select: { id: true } });

@@ -161,3 +161,73 @@ export async function notifyOwner(email, subject, intro, rows = [], link = appUr
   if (!email || email.endsWith(".invalid")) return;
   await sendNotification({ to: email, subject, intro, rows, link, linkLabel: "Open my dashboard" });
 }
+
+/**
+ * The "your property is live" email an owner gets the moment an admin approves a listing.
+ * Branded HTML with a clear headline, the listing details and two buttons (view it / open dashboard).
+ * Never throws: a failed email must not fail the approval itself.
+ */
+export async function sendListingLiveEmail({ to, ownerName, title, location, rent, extra = [], listingUrl, dashboardUrl }) {
+  if (!to || to.endsWith(".invalid")) return;
+  const apiKey = process.env.BREVO_API_KEY;
+  const senderEmail = process.env.BREVO_EMAIL_SENDER;
+  const senderName = process.env.BREVO_EMAIL_SENDER_NAME || "Property Rent Wala";
+  const subject = `Congratulations! "${title}" is now live on Property Rent Wala`;
+
+  const sendInDev = process.env.SEND_EMAILS_IN_DEV === "1";
+  if ((process.env.NODE_ENV !== "production" && !sendInDev) || !apiKey || !senderEmail) {
+    console.log(`[EMAIL → ${to}] ${subject}`, { listingUrl });
+    return;
+  }
+
+  const hi = escapeHtml(ownerName || "there");
+  const details = rowsTable(
+    [["Property", title], ["Location", location], ["Rent", rent], ...extra]
+  );
+  const btn = (href, label, bg, color, border) =>
+    href
+      ? `<a href="${escapeHtml(href)}" style="display:inline-block;margin:4px 6px 4px 0;padding:12px 22px;border-radius:8px;background:${bg};color:${color};border:1px solid ${border};font-weight:600;font-size:14px;text-decoration:none">${label}</a>`
+      : "";
+
+  const html = `<div style="background:#f3f6fb;padding:24px 12px;font-family:Arial,Helvetica,sans-serif">
+<div style="max-width:560px;margin:0 auto;background:#fff;border-radius:14px;overflow:hidden;border:1px solid #e3e8f0">
+  <div style="background:#0b5fff;padding:22px 28px;color:#fff">
+    <div style="font-size:13px;letter-spacing:1px;opacity:.85">PROPERTY RENT WALA</div>
+    <div style="font-size:24px;font-weight:700;margin-top:6px">Your property is live! &#127881;</div>
+  </div>
+  <div style="padding:26px 28px;color:#1f2937;font-size:15px;line-height:1.6">
+    <p style="margin:0 0 12px">Hi ${hi},</p>
+    <p style="margin:0 0 16px">Great news! Our team has reviewed and <b>approved your listing</b>. It is now <b>live on Property Rent Wala</b>, and tenants and buyers can find it and contact you.</p>
+    <div style="background:#f6f9ff;border:1px solid #dbe6ff;border-radius:10px;padding:14px 16px;margin:0 0 20px">
+      <table style="font-size:14px;color:#1f2937">${details}</table>
+    </div>
+    <p style="margin:0 0 20px">${btn(listingUrl, "View my live listing", "#0b5fff", "#ffffff", "#0b5fff")}${btn(dashboardUrl, "Open my dashboard", "#ffffff", "#0b5fff", "#0b5fff")}</p>
+    <p style="margin:0 0 6px;font-weight:600">Tips to get more enquiries</p>
+    <ul style="margin:0 0 18px;padding-left:20px;color:#4b5563;font-size:14px">
+      <li>Keep your phone reachable &mdash; interested people may call you directly.</li>
+      <li>Update rent or availability from your dashboard whenever it changes.</li>
+      <li>Want us to fill your rooms for you? Check the paid plan in your dashboard.</li>
+    </ul>
+    <p style="margin:0;color:#6b7280;font-size:13px">Thank you for choosing Property Rent Wala.<br>Team Property Rent Wala</p>
+  </div>
+</div></div>`;
+
+  const text = `Hi ${ownerName || "there"}, your property "${title}" (${location}) has been approved and is now live on Property Rent Wala.${listingUrl ? ` View it: ${listingUrl}` : ""}${dashboardUrl ? ` Dashboard: ${dashboardUrl}` : ""}`;
+
+  try {
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": apiKey, "Content-Type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        sender: { name: senderName, email: senderEmail },
+        to: [{ email: to, name: ownerName || to }],
+        subject,
+        htmlContent: html,
+        textContent: text,
+      }),
+    });
+    if (!res.ok) console.error("Listing-live email failed", await res.text());
+  } catch (err) {
+    console.error("Listing-live email failed", err.message);
+  }
+}

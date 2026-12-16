@@ -2,6 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
 import { can, isStaff } from "@/lib/roles";
+import { isMainAdminEmail } from "@/lib/main-admin";
 
 const COOKIE_NAME = "prw_session";
 const MAX_AGE = 60 * 60 * 24 * 30;
@@ -79,7 +80,7 @@ export async function getCurrentUser() {
   if (!session) return null;
   const user = await prisma.user.findUnique({ where: { id: session.id }, select: USER_FIELDS });
   if (!user || user.blocked) return null;
-  return user;
+  return { ...user, isMainAdmin: user.role === "ADMIN" && isMainAdminEmail(user.email) };
 }
 
 /** A staff user (admin, sales, support) with this permission, else null. */
@@ -98,6 +99,12 @@ export async function requireRole(...roles) {
 
 export async function requireAdmin() {
   return requireRole("ADMIN");
+}
+
+/** The Main Admin (above the Super Admin), else null. */
+export async function requireMainAdmin() {
+  const user = await requireRole("ADMIN");
+  return user?.isMainAdmin ? user : null;
 }
 
 /** A signed-in property owner (or admin), else null. */

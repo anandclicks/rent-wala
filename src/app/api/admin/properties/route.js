@@ -101,7 +101,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const admin = await requireAdmin();
+  const admin = await requireStaff("listings:add");
   if (!admin) return jsonError("Unauthorized", 401);
 
   const body = await parseBody(request);
@@ -130,7 +130,8 @@ export async function POST(request) {
       nearbyLocations: data.nearbyLocations || null,
       availability: data.availability || null,
       images: data.images?.length ? data.images : ["https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=800&q=80"],
-      status: data.status || "PUBLISHED",
+      // A Manager's listing waits for approval; Super and Secondary Admin listings go live.
+      status: admin.role === "MANAGER" ? "PENDING" : data.status || "PUBLISHED",
     },
   });
 

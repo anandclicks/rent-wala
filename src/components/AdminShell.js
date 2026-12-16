@@ -4,8 +4,12 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import {
-  ArrowLeft,
   BadgeIndianRupee,
+  BedDouble,
+  ExternalLink,
+  ClipboardCheck,
+  Crown,
+  Wallet,
   CalendarCheck,
   FileUp,
   History,
@@ -22,13 +26,17 @@ import {
   UsersRound,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
-import { can, isStaff, ROLE_LABELS } from "@/lib/roles";
+import { can, isStaff, isSuperAdmin, ROLE_LABELS } from "@/lib/roles";
 
 // `perm` decides who sees each page (see lib/roles). "admin" = admins only.
 const NAV = [
+  { href: "/admin/main", label: "Main Admin", icon: Crown, perm: "main" },
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, perm: "dashboard", exact: true },
   { href: "/admin/properties", label: "Listings", icon: LayoutList, perm: "listings:view", exact: true },
-  { href: "/admin/properties/new", label: "Add Listing", icon: Plus, perm: "admin" },
+  { href: "/admin/properties/new", label: "Add Listing", icon: Plus, perm: "listings:add" },
+  { href: "/admin/approvals", label: "Approvals", icon: ClipboardCheck, perm: "approvals" },
+  { href: "/admin/inventory", label: "Rooms & Beds", icon: BedDouble, perm: "inventory:edit" },
+  { href: "/admin/earnings", label: "Owner Earnings", icon: Wallet, perm: "earnings:view" },
   { href: "/admin/inquiries", label: "Customer Leads", icon: Inbox, perm: "leads:view" },
   { href: "/admin/visits", label: "Visits", icon: CalendarCheck, perm: "leads:view" },
   { href: "/admin/bookings", label: "Bookings", icon: ReceiptIndianRupee, perm: "leads:all" },
@@ -40,10 +48,13 @@ const NAV = [
   { href: "/admin/settings", label: "Settings", icon: Settings, perm: "admin" },
 ];
 
-const allowed = (role, perm) => (perm === "admin" ? role === "ADMIN" : can(role, perm));
+// "admin" = Super Admin only. "approvals" = Super Admin sees the queue to decide, other staff see
+// the requests they sent.
+const allowed = ({ role, isMainAdmin }, perm) =>
+  perm === "main" ? !!isMainAdmin : perm === "admin" ? isSuperAdmin(role) : perm === "approvals" ? can(role, "approvals:decide") || can(role, "listings:review_request") || can(role, "listings:delete_request") : can(role, perm);
 
 export default function AdminShell({ children }) {
-  const { user, ready, openAuth } = useAuth();
+  const { user, ready, openAuth, logout } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   useEffect(() => {
@@ -89,19 +100,31 @@ export default function AdminShell({ children }) {
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-brand">Admin Panel</p>
             <p className="flex items-center gap-1 text-sm text-muted">
-              <ShieldCheck className="h-3.5 w-3.5" /> {user.name || user.email} · {ROLE_LABELS[user.role]}
+              <ShieldCheck className="h-3.5 w-3.5" /> {user.isMainAdmin ? `${user.email} · Main Admin` : `${user.name || user.email} · ${ROLE_LABELS[user.role]}`}
             </p>
           </div>
-          <Link href="/" className="link text-sm">
-            <ArrowLeft className="h-4 w-4" />
-            Back to site
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link href="/" target="_blank" rel="noopener" className="link text-sm">
+              <ExternalLink className="h-4 w-4" />
+              Open website
+            </Link>
+            <button
+              type="button"
+              onClick={async () => {
+                await logout();
+                router.replace("/");
+              }}
+              className="text-sm font-semibold text-danger"
+            >
+              Log out
+            </button>
+          </div>
         </div>
       </div>
 
       <div className="container-page grid gap-6 py-6 lg:grid-cols-[220px_1fr] lg:gap-8 lg:py-8">
         <nav className="no-scrollbar flex gap-2 overflow-x-auto lg:flex-col lg:gap-1 lg:overflow-visible">
-          {NAV.filter((item) => allowed(user.role, item.perm)).map((item) => (
+          {NAV.filter((item) => allowed(user, item.perm)).map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -117,8 +140,8 @@ export default function AdminShell({ children }) {
           ))}
         </nav>
         <div className="min-w-0">
-          {NAV.some((n) => pathname === n.href && !allowed(user.role, n.perm)) ? (
-            <p className="card p-6 text-sm text-muted">Your role ({ROLE_LABELS[user.role]}) cannot open this page.</p>
+          {NAV.some((n) => pathname === n.href && !allowed(user, n.perm)) ? (
+            <p className="card p-6 text-sm text-muted">Your role ({user.isMainAdmin ? "Main Admin" : ROLE_LABELS[user.role]}) cannot open this page.</p>
           ) : (
             children
           )}

@@ -2,7 +2,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { jsonError, jsonOk, parseBody } from "@/lib/api";
-import { STAFF_ROLES } from "@/lib/roles";
+import { assignableRoles, STAFF_ROLES } from "@/lib/roles";
+import { isMainAdminEmail } from "@/lib/main-admin";
 import { logActivity } from "@/lib/activity";
 
 const schema = z
@@ -25,8 +26,13 @@ export async function PATCH(request, { params }) {
     return jsonError("You cannot remove your own admin access.");
   }
 
-  const target = await prisma.user.findUnique({ where: { id }, select: { role: true, name: true } });
+  const target = await prisma.user.findUnique({ where: { id }, select: { role: true, name: true, email: true } });
   if (!target || !STAFF_ROLES.includes(target.role)) return jsonError("Team member not found", 404);
+  if (isMainAdminEmail(target.email)) return jsonError("The Main Admin account cannot be changed.", 403);
+  const assignable = assignableRoles(admin.role, admin.isMainAdmin);
+  if (!assignable.includes(target.role) || (parsed.data.role && !assignable.includes(parsed.data.role))) {
+    return jsonError("Only the Main Admin can change a Super Admin or Secondary Admin.", 403);
+  }
 
   const user = await prisma.user.update({
     where: { id },
